@@ -542,10 +542,10 @@ export default function HolidayGrid() {
   }, []);
 
   useEffect(() => {
-    if (activeTab === 'employees') {
+    if (activeTab === 'employees' && userRole === '1') {
       loadEmployeeHolidayRows(empHolYear);
     }
-  }, [activeTab, empHolYear, loadEmployeeHolidayRows]);
+  }, [activeTab, empHolYear, userRole, loadEmployeeHolidayRows]);
 
   // Export all holidays + employee leave status to Excel
   const handleExportExcel = async (exportYear = 2026) => {
@@ -1101,7 +1101,7 @@ export default function HolidayGrid() {
             </Box>
           </Box>
           <Box display="flex" gap={1.5} flexWrap="wrap" sx={{ alignSelf: isMobile ? 'stretch' : 'auto' }}>
-            {(userRole === '1' || userRole === '2') && (
+            {userRole === '1' && (
               <Button
                 variant="contained"
                 startIcon={exporting ? <CircularProgress size={18} color="inherit" /> : <FileDownloadIcon />}
@@ -1162,7 +1162,7 @@ export default function HolidayGrid() {
           >
             <Tab label="Upcoming Holidays" value="upcoming" />
             <Tab label="Past Holidays" value="past" />
-            {(userRole === '1' || userRole === '2') && (
+            {userRole === '1' && (
               <Tab label={`All Employees Holidays (${empHolYear})`} value="employees" />
             )}
           </Tabs>
@@ -1175,7 +1175,7 @@ export default function HolidayGrid() {
           backgroundColor: settings.mode === 'dark' ? '#333' : 'white',
           borderRadius: '16px',
         }}>
-          {activeTab === 'employees' ? (
+          {activeTab === 'employees' && userRole === '1' ? (
             <Box>
               <Grid container spacing={2} alignItems="center">
                 <Grid item xs={12} sm={6} md={2}>
@@ -1365,7 +1365,7 @@ export default function HolidayGrid() {
           boxShadow: '0 4px 10px rgba(0,0,0,0.08)',
           overflow: 'hidden'
         }}>
-          {activeTab === 'employees' ? (
+          {activeTab === 'employees' && userRole === '1' ? (
             <DataGrid
               sx={{
                 '& .super-app-theme--header': {
