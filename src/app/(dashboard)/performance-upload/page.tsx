@@ -594,8 +594,10 @@ export default function PerformanceUploadPage() {
         JSON.parse(localStorage.getItem('user') || '{}')?.company_id ||
         '';
 
+      if (!company_id) return;
+
       const res = await api.get('/performance-upload/team-totals', {
-        params: { company_id },
+        params: { company_id, lite: 'true' },
       });
 
       if (res.data && !res.data.error) {
@@ -609,11 +611,32 @@ export default function PerformanceUploadPage() {
   };
 
   useEffect(() => {
-    if (rows.length > 0) fetchTeamTotals();
+    fetchTeamTotals();
+  }, []);
+
+  useEffect(() => {
+    if (rows.length > 0 && Object.keys(teamTotals).length === 0 && !teamTotalsLoading) {
+      fetchTeamTotals();
+    }
   }, [rows]);
 
+  const teamTotalsLookup = useMemo(() => {
+    const map: Record<string, TeamTotalInfo> = {};
+    Object.entries(teamTotals).forEach(([code, info]) => {
+      const normalized = String(code || '').trim().toLowerCase();
+      if (normalized && info) {
+        map[normalized] = info;
+      }
+    });
+    return map;
+  }, [teamTotals]);
+
   const fetchTeamBreakdown = async (code: string) => {
+    const cleanCode = String(code || '').trim();
+    if (!cleanCode) return;
+
     try {
+      setTeamBreakdown(null);
       setTeamBreakdownLoading(true);
       setTeamModalOpen(true);
 
@@ -622,9 +645,12 @@ export default function PerformanceUploadPage() {
         JSON.parse(localStorage.getItem('user') || '{}')?.company_id ||
         '';
 
-      const res = await api.get(`/performance-upload/team-breakdown/${code}`, {
-        params: { company_id },
-      });
+      const res = await api.get(
+        `/performance-upload/team-breakdown/${encodeURIComponent(cleanCode)}`,
+        {
+          params: { company_id, date: effectiveDate },
+        },
+      );
 
       if (res.data && !res.data.error) {
         setTeamBreakdown(res.data);
@@ -879,10 +905,16 @@ export default function PerformanceUploadPage() {
 
     // Apply manager/TL filter first
     if (managerTlFilter && managerTlFilter !== 'all') {
-      const teamInfo = teamTotals[managerTlFilter];
+      const teamInfo =
+        teamTotals[managerTlFilter] ||
+        teamTotalsLookup[managerTlFilter.trim().toLowerCase()];
       if (teamInfo && teamInfo.memberCodes) {
-        const memberCodes = new Set(teamInfo.memberCodes);
-        result = result.filter((r) => memberCodes.has(r.code || ''));
+        const memberCodes = new Set(
+          teamInfo.memberCodes.map((c) => String(c || '').trim().toLowerCase()),
+        );
+        result = result.filter((r) =>
+          memberCodes.has(String(r.code || '').trim().toLowerCase()),
+        );
       }
     }
 
@@ -897,7 +929,7 @@ export default function PerformanceUploadPage() {
     }
 
     return result;
-  }, [rows, debounced, managerTlFilter, teamTotals]);
+  }, [rows, debounced, managerTlFilter, teamTotals, teamTotalsLookup]);
 
   const sortedRows: Row[] = useMemo(() => {
     if (!sortConfig.key) return filteredRows;
@@ -1708,7 +1740,10 @@ export default function PerformanceUploadPage() {
 
                 <TableBody>
                   {sortedRows.map((r, index) => {
-                    const teamInfo = r.code ? teamTotals[r.code] : null;
+                    const normalizedCode = String(r.code || '').trim().toLowerCase();
+                    const teamInfo = normalizedCode
+                      ? teamTotals[r.code!] || teamTotalsLookup[normalizedCode] || null
+                      : null;
 
                     return (
                       <TableRow key={r._id} sx={{ background: rowBg(r) }}>
@@ -1909,7 +1944,7 @@ export default function PerformanceUploadPage() {
                             </Box>
                           ) : (
                             <Typography variant="caption" color="text.secondary">
-                              —
+                              {teamTotalsLoading && Object.keys(teamTotals).length === 0 ? '…' : '—'}
                             </Typography>
                           )}
                         </TableCell>
