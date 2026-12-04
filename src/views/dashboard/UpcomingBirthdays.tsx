@@ -177,7 +177,12 @@ const UpcomingBirthdays: React.FC<UpcomingBirthdaysProps> = ({ companyDetails, l
           <Box
             sx={{
               px: 4,
-              py: 4.25,
+              py: 4,
+              minHeight: 224,
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+              alignItems: 'center',
               borderRadius: '14px',
               textAlign: 'center',
               position: 'relative',
@@ -358,8 +363,9 @@ const UpcomingBirthdays: React.FC<UpcomingBirthdaysProps> = ({ companyDetails, l
                       </ListItemAvatar>
 
                       <ListItemText
+                        sx={{ minWidth: 0, pr: 1.5 }}
                         primary={
-                          <Typography variant='subtitle2' fontWeight={700} color='text.primary'>
+                          <Typography variant='subtitle2' fontWeight={700} color='text.primary' noWrap>
                             {capitalizeFirstLetter(row.first_name)} {capitalizeFirstLetter(row.last_name)}
                           </Typography>
                         }
