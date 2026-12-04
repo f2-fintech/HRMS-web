@@ -31,6 +31,7 @@ import type { AppDispatch, RootState } from '@/redux/store'
 import { utility } from '@/utility'
 import useRouterWithMount from '@/utility/useRouterWithMount'
 
+/*
 const MilestoneLegend = () => {
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
@@ -62,6 +63,7 @@ const MilestoneLegend = () => {
     </Box>
   )
 }
+*/
 
 const WorkAnniversary = ({
   companyDetails,
@@ -201,10 +203,8 @@ const WorkAnniversary = ({
           px: 4.5,
           py: 3,
           display: 'flex',
-          flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 2,
           borderBottom: '1px solid',
           borderColor: 'divider'
         }}
@@ -237,7 +237,17 @@ const WorkAnniversary = ({
           </Box>
         </Box>
 
-        <MilestoneLegend />
+        <Chip
+          label={`${safeAnniversaries.length} Upcoming`}
+          size='small'
+          sx={{
+            fontWeight: 700,
+            bgcolor: isDark ? alpha('#38BDF8', 0.18) : '#EEF2FF',
+            color: isDark ? '#7DD3FC' : '#3B2FD9',
+            border: '1px solid',
+            borderColor: isDark ? alpha('#38BDF8', 0.28) : alpha('#6366F1', 0.24)
+          }}
+        />
       </Box>
 
       <CardContent sx={{ px: 4.5, pt: 4, pb: 4, flex: 1, display: 'flex', flexDirection: 'column', gap: 3.5 }}>
@@ -246,7 +256,12 @@ const WorkAnniversary = ({
           <Box
             sx={{
               px: 4,
-              py: 4.25,
+              py: 4,
+              minHeight: 224,
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+              alignItems: 'center',
               borderRadius: '14px',
               textAlign: 'center',
               position: 'relative',
@@ -344,7 +359,12 @@ const WorkAnniversary = ({
             <Box
               sx={{
                 px: 4,
-                py: 4.25,
+                py: 4,
+                minHeight: 224,
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                alignItems: 'center',
                 borderRadius: '14px',
                 textAlign: 'center',
                 position: 'relative',
@@ -375,19 +395,13 @@ const WorkAnniversary = ({
                 label='Upcoming Milestone Spotlight'
                 size='small'
                 sx={{
-                  mb: 2,
+                  mb: 2.5,
                   bgcolor: 'rgba(255,255,255,0.16)',
                   color: '#FFFFFF',
                   fontWeight: 700,
                   border: '1px solid rgba(255,255,255,0.22)'
                 }}
               />
-              <Typography variant='body2' sx={{ color: 'rgba(255,255,255,0.9)', mb: 3 }}>
-                Approaching work anniversaries at{' '}
-                <Box component='span' sx={{ color: '#FDE68A', fontWeight: 700 }}>
-                  {loading ? '...' : companyDetails?.name || 'Your Company'}
-                </Box>
-              </Typography>
 
               <Grid container spacing={2} justifyContent='center'>
                 {upcomingAnniversariesSorted.map((employee, index) => {
@@ -445,6 +459,8 @@ const WorkAnniversary = ({
         <Box
           sx={{
             flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
             borderRadius: '14px',
             border: '1px solid',
             borderColor: 'divider',
@@ -478,7 +494,7 @@ const WorkAnniversary = ({
               </Typography>
             </Box>
           ) : (
-            <List disablePadding>
+            <List disablePadding sx={{ maxHeight: 310, overflowY: 'auto' }}>
               {otherWorkAnniversariesList.map((employee, index) => {
                 const joiningDate = dayjs(employee.joining_date).startOf('day')
                 const yearsCompleting = getYearsCompleting(employee.joining_date)
@@ -526,16 +542,17 @@ const WorkAnniversary = ({
                       </ListItemAvatar>
 
                       <ListItemText
+                        sx={{ minWidth: 0, pr: 1.5 }}
                         primary={
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                            <Typography variant='subtitle2' fontWeight={700} color='text.primary'>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+                            <Typography variant='subtitle2' fontWeight={700} color='text.primary' noWrap>
                               {capitalizeFirstLetter(employee.first_name)} {capitalizeFirstLetter(employee.last_name)}
                             </Typography>
                             {getCelebrationIcon(yearsCompleting)}
                           </Box>
                         }
                         secondary={
-                          <Typography variant='caption' color='text.secondary' display='block'>
+                          <Typography variant='caption' color='text.secondary' display='block' noWrap>
                             {joiningDate.format('D MMM YYYY')} • Completing {yearsCompleting}{' '}
                             {yearsCompleting === 1 ? 'year' : 'years'} · {employee.designation}
                           </Typography>
@@ -563,6 +580,20 @@ const WorkAnniversary = ({
               })}
             </List>
           )}
+          {/* <Box
+            sx={{
+              mt: 'auto',
+              px: 3.5,
+              py: 1.75,
+              borderTop: '1px solid',
+              borderColor: 'divider',
+              bgcolor: isDark ? 'rgba(255,255,255,0.02)' : '#F8FAFC',
+              display: 'flex',
+              justifyContent: 'center'
+            }}
+          >
+            <MilestoneLegend />
+          </Box> */}
         </Box>
       </CardContent>
     </Card>
