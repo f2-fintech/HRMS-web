@@ -42,10 +42,15 @@ export default function EmployeeGrid() {
 
   const [allEmployeesForFilter, setAllEmployeesForFilter] = useState<any[]>([])
   const [filterLoading, setFilterLoading] = useState(false)
+  const [currentUserId, setCurrentUserId] = useState('')
 
   const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
   const router = useRouter()
-  const allowedRoles = [1, 6];
+  const allowedRoles = [1, 6]
+  const allowedOnBreakEmployeeIds = ['6a54bdac51196b767850dc37']
+
+  const canViewOnBreak =
+    allowedRoles.includes(Number(userRole)) || allowedOnBreakEmployeeIds.includes(String(currentUserId))
 
   const capitalizeWords = (name: string) => {
     if (!name) return ''
@@ -65,6 +70,7 @@ export default function EmployeeGrid() {
         const user = JSON.parse(localStorage.getItem('user') || '{}')
 
         setUserRole(user.role)
+        setCurrentUserId(String(user.id || user._id || ''))
       }
     }
   }, [token, userRole, router])
@@ -547,7 +553,7 @@ export default function EmployeeGrid() {
             </Typography>
           </Box>
           <Box display='flex' alignItems='center' gap={2}>
-            {allowedRoles.includes(Number(userRole)) && (
+            {canViewOnBreak && (
 
               <Button
                 variant='contained'
