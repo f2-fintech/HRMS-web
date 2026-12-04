@@ -13,9 +13,17 @@ const card = (skin: Skin): Theme['components'] => {
         })
       },
       styleOverrides: {
-        root: ({ ownerState }) => ({
+        root: ({ ownerState, theme }) => ({
+          borderRadius: '14px',
           ...(ownerState.variant !== 'outlined' && {
-            boxShadow: 'var(--mui-customShadows-md)'
+            boxShadow:
+              theme.palette.mode === 'dark'
+                ? '0 6px 20px rgba(0, 0, 0, 0.36)'
+                : '0 4px 14px -2px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.05)',
+            border:
+              theme.palette.mode === 'dark'
+                ? '1px solid rgba(148, 163, 184, 0.2)'
+                : '1px solid rgba(15, 23, 42, 0.13)'
           })
         })
       }

@@ -99,7 +99,7 @@ const BreakSheet: React.FC = () => {
     const companyId = employee?.company_id
 
     const ALLOWED_VIEWER_EMPLOYEE_IDS: string[] = [
-        "66bcaa3f2f1270380b77ab24", "697083010a625c1906882679"]
+        "66bcaa3f2f1270380b77ab24", "697083010a625c1906882679", "66c98c96269ecefff34126b9"]
     const isReadOnlyViewer = ALLOWED_VIEWER_EMPLOYEE_IDS.includes(String(employeeId))
 
     const isTeamLeader = Boolean(

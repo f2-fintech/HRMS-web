@@ -1,550 +1,430 @@
-'use client';
+'use client'
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react'
+
 import {
-    Box,
-    Grid,
-    Typography,
-    CircularProgress,
-    Card,
-    CardContent,
-    CardActions,
-    IconButton,
-    Container,
-    Fade,
-    Button,
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    DialogActions,
-    alpha,
-    useTheme,
-    useMediaQuery
-} from '@mui/material';
-import DeleteIcon from '@mui/icons-material/Delete';
-import EditIcon from '@mui/icons-material/Edit';
-import InfoIcon from '@mui/icons-material/Info';
-import DownloadIcon from '@mui/icons-material/Download';
-import { styled, keyframes } from '@mui/material/styles';
+  Box,
+  Typography,
+  CircularProgress,
+  Card,
+  CardContent,
+  IconButton,
+  Fade,
+  Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  Chip,
+  Tooltip,
+  alpha,
+  useTheme
+} from '@mui/material'
+import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded'
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
+import DownloadRoundedIcon from '@mui/icons-material/DownloadRounded'
+import AutoStoriesRoundedIcon from '@mui/icons-material/AutoStoriesRounded'
+import CloseIcon from '@mui/icons-material/Close'
 
-import AchievementForm from '@/components/acheivement/AchievementForm';
-import { useSettings } from '@/@core/hooks/useSettings';
+import AchievementForm from '@/components/acheivement/AchievementForm'
 
-const API_URL = process.env.NEXT_PUBLIC_APP_URL + '/achievements';
-const DUMMY_IMAGE = 'https://img.freepik.com/premium-vector/figure-wooden-dummy-climb-up-wooden-stairs-concept-career-up-business-growth-up-success-life-management-achievement-concept-success_131476-99.jpg';
+const API_URL = process.env.NEXT_PUBLIC_APP_URL + '/achievements'
 
-// Animation keyframes for the moving border
-const borderAnimation = keyframes`
-    0% { background-position: 0% 0%; }
-    25% { background-position: 100% 0%; }
-    50% { background-position: 100% 100%; }
-    75% { background-position: 0% 100%; }
-    100% { background-position: 0% 0%; }
-`;
-
-// Styled Components
-const StyledCard = styled(Card)(({ theme }) => ({
-    width: '100%',
-    borderRadius: '16px',
-    transition: 'all 0.3s ease',
-    position: 'relative',
-    backgroundColor: theme.palette.background.paper,
-    maxWidth: '100%',
-    minHeight: '250px',
-    display: 'flex',
-    flexDirection: 'row',
-    color: 'inherit',
-    overflow: 'hidden',
-    padding: '3px',
-    margin: '20px 0',
-    [theme.breakpoints.down('md')]: {
-        flexDirection: 'column',
-    },
-    '&:hover': {
-        transform: 'translateY(-10px)',
-        boxShadow: theme.shadows[10],
-        '& .edit-actions': {
-            opacity: 1
-        }
-    },
-    '&::before': {
-        content: '""',
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        borderRadius: '16px',
-        padding: '3px',
-        background: 'linear-gradient(45deg, #0077ff, #00a8ff, #0077ff, #00a8ff)',
-        backgroundSize: '400% 400%',
-        animation: `${borderAnimation} 3s linear infinite`,
-        WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-        WebkitMaskComposite: 'xor',
-        maskComposite: 'exclude',
-    },
-    '& > *:not(:before)': {
-        backgroundColor: theme.palette.background.paper,
-        borderRadius: '13px',
-        boxShadow: `
-            inset 0 0 15px ${alpha(theme.palette.primary.main, 0.1)},
-            inset 0 0 20px ${alpha(theme.palette.common.white, 0.2)},
-            0 0 20px ${alpha(theme.palette.common.black, 0.15)}
-        `,
-    }
-}));
-
-const MediaContainer = styled(Box)(({ theme }) => ({
-    width: '40%',
-    minWidth: '250px',
-    height: '250px',
-    position: 'relative',
-    overflow: 'hidden',
-    borderTopLeftRadius: '13px',
-    borderBottomLeftRadius: '13px',
-    [theme.breakpoints.down('md')]: {
-        width: '100%',
-        minWidth: '100%',
-        borderTopLeftRadius: '13px',
-        borderTopRightRadius: '13px',
-        borderBottomLeftRadius: '0',
-    },
-    '&::after': {
-        content: '""',
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        boxShadow: 'inset 0 0 10px rgba(0,0,0,0.1)',
-        pointerEvents: 'none'
-    }
-}));
-
-const ContentContainer = styled(Box)(({ theme }) => ({
-    width: '60%',
-    display: 'flex',
-    flexDirection: 'column',
-    position: 'relative',
-    background: theme.palette.background.default,
-    borderTopRightRadius: '13px',
-    borderBottomRightRadius: '13px',
-    [theme.breakpoints.down('md')]: {
-        width: '100%',
-        borderTopRightRadius: '0',
-        borderBottomLeftRadius: '13px',
-        borderBottomRightRadius: '13px',
-    },
-    '&::before': {
-        content: '""',
-        position: 'absolute',
-        top: '10px',
-        left: '-5px',
-        width: '10px',
-        height: '10px',
-        backgroundColor: theme.palette.primary.main,
-        borderRadius: '50%',
-        boxShadow: '0 2px 5px rgba(0,0,0,0.2)',
-        [theme.breakpoints.down('md')]: {
-            display: 'none'
-        },
-    },
-    '&::after': {
-        content: '""',
-        position: 'absolute',
-        bottom: '10px',
-        left: '-5px',
-        width: '10px',
-        height: '10px',
-        backgroundColor: theme.palette.primary.main,
-        borderRadius: '50%',
-        boxShadow: '0 2px 5px rgba(0,0,0,0.2)',
-        [theme.breakpoints.down('md')]: {
-            display: 'none'
-        },
-    }
-}));
-
-const StyledCardActions = styled(CardActions)(({ theme }) => ({
-    justifyContent: 'flex-end',
-    padding: '16px',
-    opacity: 0,
-    transition: 'opacity 0.3s ease',
-    '&.edit-actions': {
-        position: 'absolute',
-        top: 0,
-        right: 0,
-        backgroundColor: alpha(theme.palette.background.paper, 0.9),
-        borderRadius: '0 13px 0 13px',
-        zIndex: 1
-    }
-}));
-
-const DownloadButton = styled(Button)(({ theme }) => ({
-    position: 'absolute',
-    bottom: 10,
-    left: 10,
-    background: alpha(theme.palette.common.black, 0.6),
-    color: theme.palette.common.white,
-    padding: '6px 12px',
-    borderRadius: '5px',
-    textDecoration: 'none',
-    zIndex: 1,
-    transition: 'all 0.2s ease',
-    '&:hover': {
-        background: alpha(theme.palette.common.black, 0.8),
-    }
-}));
+const DUMMY_IMAGE =
+  'https://img.freepik.com/premium-vector/figure-wooden-dummy-climb-up-wooden-stairs-concept-career-up-business-growth-up-success-life-management-achievement-concept-success_131476-99.jpg'
 
 const Achievement = () => {
-    const { settings } = useSettings();
-    const theme = useTheme();
-    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-    const [achievements, setAchievements] = useState([]);
-    const [loading, setLoading] = useState(false);
-    const [editId, setEditId] = useState(null);
-    const [modalOpen, setModalOpen] = useState(false);
-    const [selectedDescription, setSelectedDescription] = useState('');
-    const [userData, setUserData] = useState(null);
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
 
-    useEffect(() => {
-        const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
-        setUserData(storedUser);
-    }, []);
+  const [achievements, setAchievements] = useState<any[]>([])
+  const [loading, setLoading] = useState(false)
+  const [editId, setEditId] = useState<string | null>(null)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [selectedDescription, setSelectedDescription] = useState('')
+  const [userData, setUserData] = useState<any>(null)
 
-    useEffect(() => {
-        fetchAchievements();
-    }, []);
+  useEffect(() => {
+    const storedUser = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('user') || '{}') : {}
 
-    const fetchAchievements = async () => {
-        setLoading(true);
+    setUserData(storedUser)
+    fetchAchievements()
+  }, [])
 
-        try {
-            const userData = JSON.parse(localStorage.getItem('user') || '{}');
-            const companyId = userData?.company_id;
+  const fetchAchievements = async () => {
+    setLoading(true)
 
-            if (!companyId) {
-                console.error('Missing company_id');
-                setLoading(false);
-                return;
-            }
+    try {
+      const storedUser = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('user') || '{}') : {}
+      const companyId = storedUser?.company_id
 
-            const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/achievements/get-by/${companyId}`);
+      if (!companyId) {
+        setLoading(false)
+        
+return
+      }
 
-            if (!response.ok) {
-                throw new Error(`Error: ${response.statusText}`);
-            }
+      const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/achievements/get-by/${companyId}`)
 
-            const data = await response.json();
-            setAchievements(data);
-        } catch (error) {
-            console.error('Error fetching achievements:', error);
-        } finally {
-            setLoading(false);
+      if (!response.ok) {
+        throw new Error(`Error: ${response.statusText}`)
+      }
+
+      const data = await response.json()
+
+      setAchievements(data)
+    } catch (error) {
+      console.error('Error fetching achievements:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleDelete = async (id: string) => {
+    if (window.confirm('Are you sure you want to delete this achievement?')) {
+      try {
+        const response = await fetch(`${API_URL}/${id}`, { method: 'DELETE' })
+
+        if (response.ok) {
+          fetchAchievements()
         }
-    };
+      } catch (error) {
+        console.error('Error deleting achievement:', error)
+      }
+    }
+  }
 
-    const handleDelete = async (id) => {
-        if (window.confirm('Are you sure you want to delete this achievement?')) {
-            try {
-                const response = await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+  const truncateDescription = (text: string, maxLength = 150) => {
+    if (!text) return 'N/A'
+    if (text.length <= maxLength) return text
+    
+return text.substring(0, maxLength).trim() + '...'
+  }
 
-                if (response.ok) {
-                    fetchAchievements();
-                }
-            } catch (error) {
-                console.error('Error deleting achievement:', error);
-            }
-        }
-    };
+  const handleReadMore = (description: string) => {
+    setSelectedDescription(description)
+    setModalOpen(true)
+  }
 
-    const truncateDescription = (text, maxLength = 150) => {
-        if (!text) return 'N/A';
-        if (text.length <= maxLength) return text;
+  const renderMedia = (fileUrl: string) => {
+    const mediaStyle: React.CSSProperties = {
+      width: '100%',
+      height: '100%',
+      objectFit: 'cover'
+    }
 
-        return text.substring(0, maxLength).trim() + '...';
-    };
+    if (!fileUrl) {
+      return <img src={DUMMY_IMAGE} alt='Default Achievement' style={mediaStyle} />
+    }
 
-    const handleReadMore = (description) => {
-        setSelectedDescription(description);
-        setModalOpen(true);
-    };
+    if (fileUrl.match(/\.(jpeg|jpg|png|gif|webp)$/i)) {
+      return (
+        <>
+          <img src={fileUrl} alt='Achievement' style={mediaStyle} />
+          <Button
+            variant='contained'
+            startIcon={<DownloadRoundedIcon fontSize='small' />}
+            size='small'
+            component='a'
+            href={fileUrl}
+            download
+            sx={{
+              position: 'absolute',
+              bottom: 10,
+              left: 10,
+              bgcolor: 'rgba(15, 23, 42, 0.72)',
+              backdropFilter: 'blur(6px)',
+              color: '#fff',
+              borderRadius: '8px',
+              textTransform: 'none',
+              fontSize: '0.75rem',
+              '&:hover': { bgcolor: 'rgba(15, 23, 42, 0.9)' }
+            }}
+          >
+            Download
+          </Button>
+        </>
+      )
+    }
 
-    const renderMedia = (fileUrl) => {
-        const mediaStyle = {
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover'
-        };
+    if (fileUrl.match(/\.(mp4|mov|avi|webm)$/i)) {
+      return (
+        <video controls style={mediaStyle}>
+          <source src={fileUrl} type='video/mp4' />
+          Your browser does not support the video tag.
+        </video>
+      )
+    }
 
-        if (!fileUrl) return (
-            <img
-                src={DUMMY_IMAGE}
-                alt="Default Achievement"
-                style={mediaStyle}
+    if (fileUrl.match(/\.(pdf)$/i)) {
+      return (
+        <>
+          <iframe src={fileUrl} title='PDF Document' style={mediaStyle} />
+          <Button
+            variant='contained'
+            startIcon={<DownloadRoundedIcon fontSize='small' />}
+            size='small'
+            component='a'
+            href={fileUrl}
+            download
+            sx={{
+              position: 'absolute',
+              bottom: 10,
+              left: 10,
+              bgcolor: 'rgba(15, 23, 42, 0.72)',
+              backdropFilter: 'blur(6px)',
+              color: '#fff',
+              borderRadius: '8px',
+              textTransform: 'none',
+              fontSize: '0.75rem',
+              '&:hover': { bgcolor: 'rgba(15, 23, 42, 0.9)' }
+            }}
+          >
+            Download
+          </Button>
+        </>
+      )
+    }
+
+    return <img src={DUMMY_IMAGE} alt='Default Achievement' style={mediaStyle} />
+  }
+
+  return (
+    <Card
+      sx={{
+        borderRadius: '18px',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden'
+      }}
+    >
+      {/* Header */}
+      <Box
+        sx={{
+          px: 3,
+          py: 2.25,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          borderBottom: '1px solid',
+          borderColor: 'divider'
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <Box
+            sx={{
+              width: 38,
+              height: 38,
+              borderRadius: '10px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              bgcolor: alpha('#8B5CF6', 0.12),
+              color: '#8B5CF6'
+            }}
+          >
+            <AutoStoriesRoundedIcon fontSize='small' />
+          </Box>
+          <Box>
+            <Typography variant='h6' fontWeight={700} sx={{ lineHeight: 1.2 }}>
+              Company Achievements
+            </Typography>
+            <Typography variant='caption' color='text.secondary'>
+              Stories, wins & organizational milestones
+            </Typography>
+          </Box>
+        </Box>
+
+        <Chip
+          label={`${achievements?.length || 0} Posts`}
+          size='small'
+          sx={{
+            fontWeight: 700,
+            bgcolor: alpha('#8B5CF6', 0.12),
+            color: isDark ? '#C4B5FD' : '#6D28D9'
+          }}
+        />
+      </Box>
+
+      <CardContent sx={{ p: 2.5, flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        {editId !== null && (
+          <Box
+            sx={{
+              p: 2.5,
+              bgcolor: alpha(theme.palette.primary.main, 0.08),
+              borderRadius: '14px',
+              border: '1px solid',
+              borderColor: alpha(theme.palette.primary.main, 0.2)
+            }}
+          >
+            <AchievementForm
+              id={editId}
+              onSuccess={() => {
+                setEditId(null)
+                fetchAchievements()
+              }}
+              onClose={() => setEditId(null)}
             />
-        );
+          </Box>
+        )}
 
-        if (fileUrl.match(/\.(jpeg|jpg|png|gif)$/)) {
-            return (
-                <>
-                    <img
-                        src={fileUrl}
-                        alt="Achievement"
-                        style={mediaStyle}
-                    />
-                    <DownloadButton
-                        variant="contained"
-                        startIcon={<DownloadIcon />}
-                        size="small"
-                        component="a"
-                        href={fileUrl}
-                        download
-                    >
-                        Download
-                    </DownloadButton>
-                </>
-            );
-        }
-
-        if (fileUrl.match(/\.(mp4|mov|avi|webm)$/)) {
-            return (
-                <video
-                    controls
-                    style={mediaStyle}
+        {loading ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 8 }}>
+            <CircularProgress size={36} />
+          </Box>
+        ) : (
+          <Fade in={!loading} timeout={400}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              {achievements?.length === 0 ? (
+                <Box
+                  sx={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    textAlign: 'center',
+                    py: 6,
+                    px: 3,
+                    bgcolor: 'background.default',
+                    borderRadius: '14px',
+                    border: '1px dashed',
+                    borderColor: 'divider'
+                  }}
                 >
-                    <source src={fileUrl} type="video/mp4" />
-                    Your browser does not support the video tag.
-                </video>
-            );
-        }
-
-        if (fileUrl.match(/\.(pdf)$/)) {
-            return (
-                <>
-                    <iframe
-                        src={fileUrl}
-                        title="PDF Document"
-                        style={mediaStyle}
-                    />
-                    <DownloadButton
-                        variant="contained"
-                        startIcon={<DownloadIcon />}
-                        size="small"
-                        component="a"
-                        href={fileUrl}
-                        download
-                    >
-                        Download
-                    </DownloadButton>
-                </>
-            );
-        }
-
-        return (
-            <img
-                src={DUMMY_IMAGE}
-                alt="Default Achievement"
-                style={mediaStyle}
-            />
-        );
-    };
-
-    return (
-        <Container maxWidth="lg">
-            <Box sx={{ py: 4 }}>
-                {editId !== null && (
-                    <Box
-                        sx={{
-                            mb: 4,
-                            p: 3,
-                            backgroundColor: alpha(theme.palette.primary.main, 0.1),
-                            borderRadius: 2,
-                            boxShadow: theme.shadows[2]
-                        }}
-                    >
-                        <AchievementForm
-                            id={editId}
-                            onSuccess={() => {
-                                setEditId(null);
-                                fetchAchievements();
-                            }}
-                            onClose={() => setEditId(null)}
-                        />
-                    </Box>
-                )}
-
-                {loading ? (
-                    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '50vh' }}>
-                        <CircularProgress
-                            size={60}
-                            thickness={4}
-                            sx={{
-                                color: theme.palette.primary.main,
-                                '& .MuiCircularProgress-circle': {
-                                    strokeLinecap: 'round',
-                                }
-                            }}
-                        />
-                    </Box>
-                ) : (
-                    <Fade in={!loading} timeout={500}>
-                        <Grid container spacing={3}>
-                            {achievements?.length === 0 ? (
-                                <Grid item xs={12}>
-                                    <Box
-                                        sx={{
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            textAlign: 'center',
-                                            height: '30vh',
-                                            p: 4,
-                                            backgroundColor: alpha(theme.palette.primary.main, 0.05),
-                                            borderRadius: 2
-                                        }}
-                                    >
-                                        <InfoIcon sx={{ fontSize: 64, color: theme.palette.text.secondary, mb: 2 }} />
-                                        <Typography variant="h6" color="textSecondary">
-                                            No achievements found
-                                        </Typography>
-                                    </Box>
-                                </Grid>
-                            ) : (
-                                achievements?.map((achievement) => (
-                                    <Grid item xs={12} key={achievement._id}>
-                                        <StyledCard elevation={3}>
-                                            <MediaContainer>
-                                                {renderMedia(achievement.fileUrl)}
-                                            </MediaContainer>
-
-                                            <ContentContainer>
-                                                {userData && userData.role === '1' && (
-                                                    <StyledCardActions className="edit-actions">
-                                                        <IconButton
-                                                            onClick={() => setEditId(achievement._id)}
-                                                            color="primary"
-                                                            size="small"
-                                                            sx={{
-                                                                mr: 1,
-                                                                backgroundColor: alpha(theme.palette.background.paper, 0.8)
-                                                            }}
-                                                        >
-                                                            <EditIcon />
-                                                        </IconButton>
-                                                        <IconButton
-                                                            onClick={() => handleDelete(achievement._id)}
-                                                            color="error"
-                                                            size="small"
-                                                            sx={{
-                                                                backgroundColor: alpha(theme.palette.background.paper, 0.8)
-                                                            }}
-                                                        >
-                                                            <DeleteIcon />
-                                                        </IconButton>
-                                                    </StyledCardActions>
-                                                )}
-
-                                                <CardContent sx={{ p: isMobile ? 2 : 3, height: '100%', display: 'flex', flexDirection: 'column' }}>
-                                                    <Typography
-                                                        variant="h6"
-                                                        sx={{
-                                                            fontWeight: 600,
-                                                            color: settings.mode === 'dark' ? theme.palette.common.white : theme.palette.primary.dark,
-                                                            mb: 2,
-                                                            fontSize: { xs: '1rem', sm: '1.25rem' }
-                                                        }}
-                                                    >
-                                                        {achievement.title || 'N/A'}
-                                                    </Typography>
-                                                    <Typography
-                                                        variant="body2"
-                                                        sx={{
-                                                            color: settings.mode === 'dark' ? theme.palette.text.secondary : theme.palette.text.primary,
-                                                            mb: 2,
-                                                            lineHeight: 1.6,
-                                                            flexGrow: 1
-                                                        }}
-                                                    >
-                                                        {truncateDescription(achievement.description)}
-                                                    </Typography>
-
-                                                    {achievement.description?.length > 150 && (
-                                                        <Button
-                                                            size="small"
-                                                            onClick={() => handleReadMore(achievement.description)}
-                                                            startIcon={<InfoIcon fontSize="small" />}
-                                                            sx={{
-                                                                color: settings.mode === 'dark' ? theme.palette.primary.light : theme.palette.primary.main,
-                                                                textTransform: 'none',
-                                                                alignSelf: 'flex-start',
-                                                                '&:hover': {
-                                                                    backgroundColor: alpha(theme.palette.primary.main, 0.08),
-                                                                }
-                                                            }}
-                                                        >
-                                                            Read More
-                                                        </Button>
-                                                    )}
-                                                </CardContent>
-                                            </ContentContainer>
-                                        </StyledCard>
-                                    </Grid>
-                                ))
-                            )}
-                        </Grid>
-                    </Fade>
-                )}
-
-                <Dialog
-                    open={modalOpen}
-                    onClose={() => setModalOpen(false)}
-                    maxWidth="md"
-                    fullWidth
-                    PaperProps={{
-                        sx: {
-                            borderRadius: 2,
-                            bgcolor: theme.palette.background.paper,
-                            boxShadow: theme.shadows[10]
-                        }
+                  <InfoOutlinedIcon sx={{ fontSize: 42, color: 'text.disabled', mb: 1 }} />
+                  <Typography variant='subtitle2' color='text.secondary'>
+                    No achievements found
+                  </Typography>
+                </Box>
+              ) : (
+                achievements?.map(achievement => (
+                  <Box
+                    key={achievement._id}
+                    sx={{
+                      display: 'flex',
+                      flexDirection: { xs: 'column', sm: 'row' },
+                      borderRadius: '14px',
+                      overflow: 'hidden',
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      bgcolor: isDark ? 'rgba(255,255,255,0.025)' : '#F8FAFC',
+                      transition: 'transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease',
+                      '&:hover': {
+                        transform: 'translateY(-2px)',
+                        borderColor: alpha(theme.palette.primary.main, 0.4),
+                        boxShadow: isDark
+                          ? '0 10px 24px -8px rgba(2, 6, 23, 0.6)'
+                          : '0 10px 24px -8px rgba(79, 70, 229, 0.12)'
+                      }
                     }}
-                >
-                    <DialogTitle
-                        sx={{
-                            color: settings.mode === 'dark' ? theme.palette.common.white : theme.palette.text.primary,
-                            fontWeight: 'bold',
-                            borderBottom: `1px solid ${theme.palette.divider}`,
-                            p: 3
-                        }}
+                  >
+                    <Box
+                      sx={{
+                        width: { xs: '100%', sm: '40%' },
+                        minHeight: 190,
+                        maxHeight: 230,
+                        position: 'relative',
+                        overflow: 'hidden',
+                        flexShrink: 0,
+                        bgcolor: 'background.default'
+                      }}
                     >
-                        Description
-                    </DialogTitle>
-                    <DialogContent sx={{ p: 3, mt: 1 }}>
-                        <Typography
-                            variant="body1"
-                            sx={{
-                                color: settings.mode === 'dark' ? theme.palette.common.white : theme.palette.text.primary,
-                                lineHeight: 1.6
-                            }}
-                        >
-                            {selectedDescription}
-                        </Typography>
-                    </DialogContent>
-                    <DialogActions sx={{ p: 2, px: 3 }}>
-                        <Button
-                            onClick={() => setModalOpen(false)}
-                            variant="contained"
-                            color="primary"
-                            sx={{ px: 4 }}
-                        >
-                            Close
-                        </Button>
-                    </DialogActions>
-                </Dialog>
-            </Box>
-        </Container>
-    );
-};
+                      {renderMedia(achievement.fileUrl)}
+                    </Box>
 
-export default Achievement;
+                    <Box
+                      sx={{
+                        flex: 1,
+                        p: 2.5,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        gap: 1.5
+                      }}
+                    >
+                      <Box>
+                        <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
+                          <Typography variant='subtitle1' fontWeight={700} color='text.primary' sx={{ mb: 1 }}>
+                            {achievement.title || 'N/A'}
+                          </Typography>
+
+                          {userData && userData.role === '1' && (
+                            <Box sx={{ display: 'flex', gap: 0.5, flexShrink: 0 }}>
+                              <Tooltip title='Edit' arrow>
+                                <IconButton onClick={() => setEditId(achievement._id)} color='primary' size='small'>
+                                  <EditOutlinedIcon fontSize='small' />
+                                </IconButton>
+                              </Tooltip>
+                              <Tooltip title='Delete' arrow>
+                                <IconButton onClick={() => handleDelete(achievement._id)} color='error' size='small'>
+                                  <DeleteOutlineRoundedIcon fontSize='small' />
+                                </IconButton>
+                              </Tooltip>
+                            </Box>
+                          )}
+                        </Box>
+
+                        <Typography variant='body2' color='text.secondary' sx={{ lineHeight: 1.6 }}>
+                          {truncateDescription(achievement.description)}
+                        </Typography>
+                      </Box>
+
+                      {achievement.description?.length > 150 && (
+                        <Button
+                          size='small'
+                          onClick={() => handleReadMore(achievement.description)}
+                          startIcon={<InfoOutlinedIcon fontSize='small' />}
+                          sx={{
+                            alignSelf: 'flex-start',
+                            textTransform: 'none',
+                            fontWeight: 600,
+                            borderRadius: '8px'
+                          }}
+                        >
+                          Read More
+                        </Button>
+                      )}
+                    </Box>
+                  </Box>
+                ))
+              )}
+            </Box>
+          </Fade>
+        )}
+      </CardContent>
+
+      <Dialog
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        maxWidth='md'
+        fullWidth
+        PaperProps={{
+          sx: { borderRadius: '18px', backgroundImage: 'none' }
+        }}
+      >
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid', borderColor: 'divider' }}>
+          <Typography variant='h6' fontWeight={700}>
+            Achievement Details
+          </Typography>
+          <IconButton size='small' onClick={() => setModalOpen(false)}>
+            <CloseIcon fontSize='small' />
+          </IconButton>
+        </DialogTitle>
+        <DialogContent sx={{ p: 3, mt: 1 }}>
+          <Typography variant='body1' sx={{ lineHeight: 1.7, color: 'text.primary' }}>
+            {selectedDescription}
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button onClick={() => setModalOpen(false)} variant='contained' sx={{ borderRadius: '10px', px: 3 }}>
+            Close
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Card>
+  )
+}
+
+export default Achievement

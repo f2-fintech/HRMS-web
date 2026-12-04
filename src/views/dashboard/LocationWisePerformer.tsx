@@ -3,26 +3,16 @@
 import React, { useEffect, useState } from 'react'
 
 import { useDispatch, useSelector } from 'react-redux'
-import Card from '@mui/material/Card'
-import Typography from '@mui/material/Typography'
-import IconButton from '@mui/material/IconButton'
-import MoreVertIcon from '@mui/icons-material/MoreVert'
-import LocationOnIcon from '@mui/icons-material/LocationOn'
-import Box from '@mui/material/Box'
-import { motion } from 'framer-motion'
+import { Avatar, Box, Card, CardContent, Chip, Divider, IconButton, Tooltip, Typography, alpha, useTheme } from '@mui/material'
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 
 import { utility } from '@/utility'
 import { apiResponse } from '@/utility/apiResponse/employeesResponse'
 import { fetchAwards, addAward } from '@/redux/features/performer/performereSlice'
 import type { AppDispatch, RootState } from '@/redux/store'
-
 import AwardForm from '@/components/performer/AwardForm'
-import { formatAmount } from '@/utility/formatAmount/formatAmount'
 import useRouterWithMount from '@/utility/useRouterWithMount'
-import { Tooltip } from '@mui/material'
-import { useSettings } from '@core/hooks/useSettings' // Import useSettings for dark/light mode
 
-// Define interfaces for type safety
 interface Employee {
   _id: string
   first_name: string
@@ -32,7 +22,7 @@ interface Employee {
   image?: string
 }
 
-interface Award {
+interface AwardItem {
   _id: string
   employee: Employee | string
   amount: number
@@ -47,16 +37,38 @@ interface User {
   role: string
 }
 
+const parseAmount = (val: any): number => {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0
+  const raw = String(val ?? '').trim()
+
+  if (!raw) return 0
+  const cleaned = raw.replace(/,/g, '').replace(/[^\d.-]/g, '')
+  const num = Number(cleaned)
+
+  return Number.isFinite(num) ? num : 0
+}
+
+const formatINR = (val: any) => {
+  if (val === undefined || val === null || String(val).trim() === '') return 'N/A'
+  const raw = String(val).trim()
+  const numeric = parseAmount(raw)
+
+  if (/^[\d,.\s₹]+$/.test(raw) && numeric >= 0) {
+    return numeric.toLocaleString('en-IN')
+  }
+
+  return raw
+}
+
 const LocationWisePerformer = () => {
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
+
   const dispatch: AppDispatch = useDispatch()
   const { awards } = useSelector((state: RootState) => state.awards)
 
-  // Sort awards by amount (desc)
-  const sortedAwards = [...awards].sort(
-    (a, b) => (b.amount || 0) - (a.amount || 0)
-  )
+  const sortedAwards = [...awards].sort((a: any, b: any) => parseAmount(b?.amount) - parseAmount(a?.amount))
 
-  // State declarations
   const [selectedAwardId, setSelectedAwardId] = useState<string | null>(null)
   const [isEditMode, setIsEditMode] = useState(false)
   const [employees, setEmployees] = useState<Employee[]>([])
@@ -69,48 +81,16 @@ const LocationWisePerformer = () => {
 
   const { navigateToProfile } = useRouterWithMount()
   const { capitalizeFirstLetter } = utility()
-  const { settings } = useSettings() // Access settings for dark/light mode
-
-  const getStatusStyles = (status: string | undefined) => {
-    if (!status) {
-      return {
-        background: 'rgba(156, 163, 175, 0.1)',
-        textColor: '#6B7280',
-        pulseColor: '#6B7280'
-      }
-    }
-
-    const statusLower = status.toLowerCase()
-    if (statusLower === 'approved') {
-      return {
-        background: 'rgba(255, 193, 7, 0.1)',
-        textColor: '#FFC107',
-        pulseColor: '#FFC107'
-      }
-    }
-
-    if (statusLower === 'disbursed') {
-      return {
-        background: 'rgba(16,185,129,0.1)',
-        textColor: '#10B981',
-        pulseColor: '#10B981'
-      }
-    }
-
-    return {
-      background: 'rgb(248, 225, 183)',
-      textColor: 'rgb(117, 78, 26)',
-      pulseColor: 'rgb(117, 78, 26)'
-    }
-  }
 
   useEffect(() => {
-    const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+    const storedUser = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('user') || '{}') : {}
+
     setUser(storedUser)
 
     const fetchEmployees = async () => {
       try {
         const data = await apiResponse()
+
         setEmployees(data)
       } catch (error) {
         console.error('Error fetching employees:', error)
@@ -121,48 +101,25 @@ const LocationWisePerformer = () => {
     dispatch(fetchAwards())
   }, [dispatch])
 
-  // Handle menu click for editing (use award instead of index)
-  const handleMenuClick = (award: Award) => {
+  const handleMenuClick = (award: AwardItem) => {
     setSelectedAwardId(award._id)
     setIsEditMode(true)
 
-    const employeeId =
-      typeof award.employee === 'string'
-        ? award.employee
-        : award.employee?._id
-
+    const employeeId = typeof award.employee === 'string' ? award.employee : award.employee?._id
     const employee = employees.find(emp => emp._id === employeeId)
 
     setSelectedEmployee(employee || null)
-    setAmount(
-      award.amount !== null && award.amount !== undefined
-        ? award.amount.toString()
-        : ''
-    )
+    setAmount(award.amount !== null && award.amount !== undefined ? award.amount.toString() : '')
     setAwardTitle(award.awardTitle || '')
-    setApproved(
-      award.approved !== undefined && award.approved !== null
-        ? String(award.approved)
-        : ''
-    )
-    setTotal(
-      award.total !== undefined && award.total !== null
-        ? String(award.total)
-        : ''
-    )
+    setApproved(award.approved !== undefined && award.approved !== null ? String(award.approved) : '')
+    setTotal(award.total !== undefined && award.total !== null ? String(award.total) : '')
   }
 
-  // Handle form submission
-  const handleFormSubmit = async (
-    event: React.FormEvent<HTMLFormElement>
-  ) => {
+  const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
     try {
-      const editingAward = selectedAwardId
-        ? awards.find(a => a._id === selectedAwardId)
-        : null
-
+      const editingAward = selectedAwardId ? awards.find(a => a._id === selectedAwardId) : null
       const isEdit = Boolean(editingAward)
 
       const url = isEdit
@@ -173,9 +130,7 @@ const LocationWisePerformer = () => {
 
       const response = await fetch(url, {
         method,
-        headers: {
-          'Content-Type': 'application/json'
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           employee: selectedEmployee ? selectedEmployee._id : '',
           amount,
@@ -192,10 +147,8 @@ const LocationWisePerformer = () => {
       const newAward = await response.json()
 
       if (isEdit) {
-        // Refetch to get latest sorted data
         dispatch(fetchAwards())
       } else {
-        // Add new award to store
         dispatch(addAward({ ...newAward, employee: selectedEmployee }))
       }
     } catch (error) {
@@ -206,402 +159,236 @@ const LocationWisePerformer = () => {
     setIsEditMode(false)
   }
 
-  // Handle form close
   const handleCloseForm = () => {
     setSelectedAwardId(null)
     setIsEditMode(false)
   }
 
+  const canManage =
+    [
+      'Asst. Ops Manager',
+      'Sr. Operation Manager',
+      'Credit Executive',
+      'Assistant Growth',
+      'Assistant Growth Manager'
+    ].includes(user?.designation?.trim() || '') || Number(user?.role) === 1
+
+  const activeAwards = sortedAwards.filter(Boolean)
+  const maxAmount = Math.max(...activeAwards.map((a: any) => parseAmount(a?.amount)), 0)
+  const currentMonthLabel = new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+
+  const getRankStyle = (index: number) => {
+    if (index === 0) {
+      return {
+        bgcolor: isDark ? alpha('#F59E0B', 0.24) : '#FEF08A',
+        color: isDark ? '#FCD34D' : '#92400E'
+      }
+    }
+
+    if (index === 1) {
+      return {
+        bgcolor: isDark ? 'rgba(148, 163, 184, 0.22)' : '#E2E8F0',
+        color: isDark ? '#CBD5E1' : '#475569'
+      }
+    }
+
+    if (index === 2) {
+      return {
+        bgcolor: isDark ? alpha('#F97316', 0.22) : '#FFEDD5',
+        color: isDark ? '#FDBA74' : '#C2410C'
+      }
+    }
+
+    return {
+      bgcolor: isDark ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
+      color: 'text.secondary'
+    }
+  }
+
   return (
-    <Box
-      position='relative'
+    <Card
       sx={{
-        minHeight: '100vh'
+        borderRadius: '14px',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column'
       }}
     >
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.5 }}
-      >
-        <Box display='flex' flexDirection='column' gap={4}>
-          {[
-            ...sortedAwards,
-            ...new Array(Math.max(0, 3 - sortedAwards.length)).fill(null)
-          ].map((award: Award | null, index: number) => (
-            <motion.div
-              key={award ? award._id : index}
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ delay: index * 0.1 }}
-              style={{
-                display: 'flex',
-                justifyContent: index % 2 === 0 ? 'flex-start' : 'flex-end'
-              }}
-            >
-              {/* Card */}
-              {award && (
-                <Card
-                  sx={{
-                    width: { xs: '100%', sm: '100%' },
-                    borderRadius: '16px',
-                    boxShadow: '0 8px 32px rgba(0,0,0,0.08)',
-                    transition: 'all 0.3s ease',
-                    position: 'relative',
-                    bgcolor: settings.mode === 'dark' ? '#333' : 'white', // Background color depending on the mode
-                    color: settings.mode === 'dark' ? '#fff' : 'inherit', // Text color depending on the mode
-                    overflow: 'hidden',
-                    '&:hover': {
-                      transform: 'translateY(-10px)',
-                      boxShadow: '0 12px 48px rgba(0,0,0,0.15)',
-                      '& .edit-button': {
-                        opacity: 1,
-                        visibility: 'visible'
-                      }
-                    }
-                  }}
-                >
-                  {/* Edit Button */}
-                  {(
-                    [
-                      'Asst. Ops Manager',
-                      'Sr. Operation Manager',
-                      'Credit Executive',
-                      'Assistant Growth',
-                      'Assistant Growth Manager'
-                    ].includes(user?.designation?.trim()) ||
-                    Number(user?.role) === 1
-                  ) && (
-                      <IconButton
-                        className='edit-button'
-                        onClick={() => handleMenuClick(award)}
-                        sx={{
-                          position: 'absolute',
-                          top: 2,
-                          right: 2,
-                          zIndex: 2,
-                          p: 1,
-                          backgroundColor: 'transparent',
-                          boxShadow: 'none',
-                          '&:hover': {
-                            backgroundColor: settings.mode === 'dark' ? '#444' : '#ffffff',
-                            boxShadow: '0px 2px 8px rgba(0,0,0,0.2)'
-                          }
-                        }}
-                      >
-                        <MoreVertIcon
-                          sx={{
-                            color: settings.mode === 'dark' ? '#fff' : '#333'
-                          }}
-                        />
-                      </IconButton>
-                    )}
-                  {/* Blue Header section */}
+      <CardContent sx={{ px: 5, pt: 4.5, pb: 4, flex: 1, display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2 }}>
+          <Box>
+            <Typography variant='h6' fontWeight={700} color='text.primary' lineHeight={1.25}>
+              Location top performers
+            </Typography>
+            <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 0.5 }}>
+              Branch-wise disbursal leaders · sorted by amount
+            </Typography>
+          </Box>
+
+          <Chip
+            label={currentMonthLabel}
+            size='small'
+            sx={{
+              height: 26,
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              borderRadius: '999px',
+              bgcolor: isDark ? alpha('#6366F1', 0.18) : '#EEF2FF',
+              color: isDark ? '#A5B4FC' : '#3B2FD9',
+              border: '1px solid',
+              borderColor: isDark ? alpha('#6366F1', 0.3) : alpha('#3B2FD9', 0.16)
+            }}
+          />
+        </Box>
+
+        {activeAwards.length === 0 ? (
+          <Typography variant='body2' color='text.secondary' sx={{ py: 4, textAlign: 'center' }}>
+            No location performer awards available yet.
+          </Typography>
+        ) : (
+          <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-around' }}>
+            {activeAwards.map((award: any, index: number) => {
+              const emp = typeof award.employee !== 'string' ? award.employee : null
+              const awardAmt = parseAmount(award?.amount)
+
+              const progressPct =
+                maxAmount > 0
+                  ? Math.min(100, Math.max(Math.round((awardAmt / maxAmount) * 100), 15))
+                  : Math.max(35, 100 - index * 18)
+
+              const rankStyle = getRankStyle(index)
+
+              const initials = emp
+                ? `${(emp.first_name?.[0] || '').toUpperCase()}${(emp.last_name?.[0] || '').toUpperCase()}`
+                : 'NA'
+
+              return (
+                <Box key={award._id || index}>
+                  {index > 0 && <Divider sx={{ borderColor: 'divider' }} />}
                   <Box
                     sx={{
-                      background:
-                        'linear-gradient(135deg, #1a237e 60%, #4957e2 40%)',
-                      height: '80px',
-                      position: 'relative',
-                      mb: 8,
+                      py: 2.75,
                       display: 'flex',
-                      alignItems: 'flex-end',
-                      px: 3
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 2.5
                     }}
                   >
-                    {/* Trophy icon */}
-                    <Box
-                      sx={{
-                        position: 'absolute',
-                        top: 16,
-                        right: 30,
-                        display: 'flex',
-                        alignItems: 'center'
-                      }}
-                    >
-                      <motion.img
-                        src='/images/pages/trophy.png'
-                        alt='trophy'
-                        style={{
-                          height: 50,
-                          opacity: 0.9
-                        }}
-                        initial={{ scale: 0.8 }}
-                        animate={{
-                          rotate: [0, -5, 0, 5, 0],
-                          transition: {
-                            duration: 2,
-                            repeat: Infinity,
-                            ease: 'easeInOut'
-                          }
-                        }}
-                      />
-                    </Box>
-
-                    {/* Employee image */}
-                    {typeof award.employee !== 'string' &&
-                      award.employee?.image && (
-                        <motion.div
-                          initial={{ y: 30, opacity: 0 }}
-                          animate={{ y: 40, opacity: 1 }}
-                          transition={{ duration: 0.3 }}
-                          style={{
-                            position: 'absolute',
-                            bottom: '18px',
-                            left: '22px'
-                          }}
-                        >
-                          <Box
-                            sx={{
-                              width: 80,
-                              height: 80,
-                              borderRadius: '40px',
-                              border: '2px solid white',
-                              boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-                              overflow: 'hidden'
-                            }}
-                          >
-                            <Tooltip title='View Profile' arrow>
-                              <img
-                                src={award.employee.image}
-                                alt={`${award.employee.first_name} ${award.employee.last_name}`}
-                                style={{
-                                  width: '100%',
-                                  height: '100%',
-                                  objectFit: 'cover',
-                                  cursor: 'pointer'
-                                }}
-                                onClick={() =>
-                                  navigateToProfile(award.employee?._id)
-                                }
-                              />
-                            </Tooltip>
-                          </Box>
-                        </motion.div>
-                      )}
-                  </Box>
-
-                  {/* Content area */}
-                  <Box sx={{ px: 3, pb: 3 }}>
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'flex-start',
-                        mb: 2
-                      }}
-                    >
-                      {/* Name and Role */}
-                      <Box>
-                        <Typography
-                          variant='h5'
-                          sx={{
-                            fontWeight: 600,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 1,
-                            fontSize: '1.5rem',
-                            color:
-                              settings.mode === 'dark' ? '#fff' : 'black', // Adjust text color based on mode
-                            textShadow:
-                              settings.mode === 'dark'
-                                ? '1px 1px 2px rgba(0, 0, 0, 0.2)'
-                                : 'none'
-                          }}
-                        >
-                          {typeof award.employee !== 'string' &&
-                            award.employee ? (
-                            <>
-                              {capitalizeFirstLetter(
-                                award.employee.first_name || ''
-                              )}{' '}
-                              {capitalizeFirstLetter(
-                                award.employee.last_name || ''
-                              )}
-                              <span>✨</span>
-                            </>
-                          ) : (
-                            'No Award Data'
-                          )}
-                        </Typography>
-                        {typeof award.employee !== 'string' && (
-                          <Typography
-                            sx={{
-                              color: '#64748B',
-                              mt: 0.5,
-                              fontWeight: 500
-                            }}
-                          >
-                            {award.employee?.designation}
-                          </Typography>
-                        )}
-                      </Box>
-
-                      {/* Location badge */}
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5, minWidth: 0, flex: 1 }}>
                       <Box
                         sx={{
+                          width: 28,
+                          height: 28,
+                          borderRadius: '50%',
                           display: 'flex',
                           alignItems: 'center',
-                          gap: 1,
-                          background: 'rgba(74,144,226,0.1)',
-                          px: 2,
-                          py: 1,
-                          borderRadius: '20px'
+                          justifyContent: 'center',
+                          bgcolor: rankStyle.bgcolor,
+                          color: rankStyle.color,
+                          fontSize: '0.76rem',
+                          fontWeight: 800,
+                          flexShrink: 0
                         }}
                       >
-                        <LocationOnIcon
-                          sx={{ color: '#4A90E2', fontSize: '1rem' }}
-                        />
-                        <Typography
-                          sx={{
-                            color: '#4A90E2',
-                            fontWeight: 600,
-                            fontSize: '0.875rem'
-                          }}
-                        >
-                          {typeof award.employee !== 'string'
-                            ? award.employee?.location.toUpperCase()
-                            : '---'}
-                        </Typography>
-                      </Box>
-                    </Box>
-
-                    {/* Disbursed Amount Section */}
-                    <Box sx={{ mt: 4 }}>
-                      <Typography
-                        sx={{
-                          color:
-                            settings.mode === 'dark' ? '#ddd' : '#64748B',
-                          fontWeight: 500,
-                          mb: 1
-                        }}
-                      >
-                        Disbursed Amount
-                      </Typography>
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between'
-                        }}
-                      >
-                        <Typography
-                          variant='h4'
-                          sx={{
-                            color:
-                              settings.mode === 'dark' ? '#fff' : '#1a237e',
-                            fontWeight: 700
-                          }}
-                        >
-                          ₹{award?.amount || 'N/A'}
-                        </Typography>
+                        {index + 1}
                       </Box>
 
-                      {award?.approved && (
-                        <Typography
-                          variant='h6'
-                          sx={{ color: '#5c6bc0', marginTop: '1rem' }}
+                      <Tooltip title='View Profile' arrow>
+                        <Avatar
+                          src={emp?.image}
+                          alt={emp ? `${emp.first_name} ${emp.last_name}` : 'Performer'}
+                          onClick={() => emp?._id && navigateToProfile(emp._id)}
+                          sx={{
+                            width: 42,
+                            height: 42,
+                            flexShrink: 0,
+                            cursor: emp?._id ? 'pointer' : 'default',
+                            background: emp?.image ? undefined : 'linear-gradient(135deg, #FB923C 0%, #EA580C 100%)',
+                            color: '#FFFFFF',
+                            fontSize: '0.82rem',
+                            fontWeight: 800,
+                            boxShadow: '0 4px 10px rgba(234, 88, 12, 0.22)'
+                          }}
                         >
-                          Approved: ₹{award.approved}
-                        </Typography>
-                      )}
+                          {!emp?.image && initials}
+                        </Avatar>
+                      </Tooltip>
 
-                      {award?.total && (
+                      <Box sx={{ minWidth: 0, flex: 1 }}>
                         <Typography
-                          variant='h6'
-                          sx={{ color: '#5c6bc0', marginTop: '1rem' }}
+                          variant='subtitle2'
+                          fontWeight={700}
+                          noWrap
+                          onClick={() => emp?._id && navigateToProfile(emp._id)}
+                          sx={{
+                            color: 'text.primary',
+                            cursor: emp?._id ? 'pointer' : 'default',
+                            lineHeight: 1.25,
+                            '&:hover': { color: emp?._id ? 'primary.main' : 'text.primary' }
+                          }}
                         >
-                          Total: ₹{award.total}
+                          {emp
+                            ? `${capitalizeFirstLetter(emp.first_name || '')} ${capitalizeFirstLetter(emp.last_name || '')}`
+                            : 'No Award Data'}
                         </Typography>
-                      )}
+                        <Typography variant='caption' color='text.secondary' noWrap display='block' sx={{ mt: 0.25 }}>
+                          {[emp?.designation, emp?.location].filter(Boolean).join(', ') || '—'}
+                        </Typography>
 
-                      {/* Progress bar */}
-                      <Box
-                        sx={{
-                          mt: 2,
-                          width: '100%',
-                          height: '6px',
-                          background: '#1a237e',
-                          borderRadius: '3px',
-                          overflow: 'hidden'
-                        }}
-                      >
+                        {/* Proportional Progress Bar */}
                         <Box
                           sx={{
+                            mt: 1.5,
+                            height: 5,
                             width: '100%',
-                            height: '100%',
-                            background:
-                              'linear-gradient(90deg, #4A90E2 0%, #357ABD 100%)',
-                            borderRadius: '3px',
-                            animation: 'pulse 2s infinite'
-                          }}
-                        />
-                      </Box>
-
-                      {/* Status Section */}
-                      <Box
-                        sx={{
-                          mt: 3,
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 2
-                        }}
-                      >
-                        <Box
-                          sx={{
-                            px: 2,
-                            py: 1,
-                            borderRadius: '16px',
-                            background: getStatusStyles(award?.awardTitle)
-                              .background,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 1
+                            borderRadius: '999px',
+                            bgcolor: isDark ? 'rgba(99, 102, 241, 0.16)' : '#EEF2FF',
+                            overflow: 'hidden'
                           }}
                         >
                           <Box
                             sx={{
-                              width: 6,
-                              height: 6,
-                              borderRadius: '50%',
-                              background: getStatusStyles(award?.awardTitle)
-                                .pulseColor,
-                              animation: 'pulse 2s infinite'
+                              height: '100%',
+                              width: `${progressPct}%`,
+                              borderRadius: '999px',
+                              background: isDark
+                                ? 'linear-gradient(90deg, #6366F1 0%, #818CF8 100%)'
+                                : 'linear-gradient(90deg, #3B2FD9 0%, #4F46E5 100%)',
+                              transition: 'width 0.4s ease'
                             }}
                           />
-                          <Typography
-                            sx={{
-                              color: getStatusStyles(award?.awardTitle)
-                                .textColor,
-                              fontWeight: 600,
-                              fontSize: '0.875rem'
-                            }}
-                          >
-                            {award?.awardTitle
-                              ? award.awardTitle.toUpperCase()
-                              : 'N/A'}
-                          </Typography>
                         </Box>
-                        <Typography
-                          sx={{
-                            color:
-                              settings.mode === 'dark' ? '#ddd' : '#64748B',
-                            fontSize: '0.875rem'
-                          }}
-                        >
-                          Achievement Unlocked
-                        </Typography>
                       </Box>
                     </Box>
-                  </Box>
-                </Card>
-              )}
-            </motion.div>
-          ))}
-        </Box>
-      </motion.div>
 
-      {/* Award form */}
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
+                      <Typography
+                        variant='subtitle1'
+                        fontWeight={800}
+                        sx={{
+                          color: isDark ? '#818CF8' : '#3B2FD9',
+                          fontVariantNumeric: 'tabular-nums'
+                        }}
+                      >
+                        ₹{formatINR(award?.amount)}
+                      </Typography>
+
+                      {canManage && (
+                        <Tooltip title='Edit Performer' arrow>
+                          <IconButton size='small' onClick={() => handleMenuClick(award)}>
+                            <EditOutlinedIcon sx={{ fontSize: 15 }} />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                    </Box>
+                  </Box>
+                </Box>
+              )
+            })}
+          </Box>
+        )}
+      </CardContent>
+
       {selectedAwardId !== null && (
         <AwardForm
           employees={employees}
@@ -620,7 +407,7 @@ const LocationWisePerformer = () => {
           setAmount={setAmount}
         />
       )}
-    </Box>
+    </Card>
   )
 }
 

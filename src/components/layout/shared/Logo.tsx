@@ -6,8 +6,6 @@ import type { CSSProperties } from 'react'
 // Third-party Imports
 import styled from '@emotion/styled'
 
-import { useTheme } from '@mui/material/styles'
-
 // Component Imports
 import MaterioLogo from '@core/svg/Logo'
 
@@ -21,22 +19,20 @@ type LogoTextProps = {
 
 const LogoText = styled.span<LogoTextProps>`
   color: ${({ color }) => color ?? 'var(--mui-palette-text-primary)'};
-  font-size: 1.25rem;
+  font-size: 1rem;
   line-height: 1.2;
-  font-weight: 600;
-  letter-spacing: 0.15px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
   text-transform: uppercase;
   margin-inline-start: 10px;
+  white-space: nowrap;
 `
 
 const Logo = ({ color }: { color?: CSSProperties['color'] }) => {
-
-  const theme = useTheme();
-
   return (
-    <div className='flex items-center min-bs-[24px]'>
-      <MaterioLogo className='text-[10px] text-primary' fillColor={theme.palette.primary.main} strokeColor={theme.palette.text.primary} />
-      <LogoText color={color}>{themeConfig.templateName}</LogoText>
+    <div className='flex items-center justify-center min-bs-[56px]'>
+      <MaterioLogo />
+      {themeConfig.templateName && <LogoText color={color}>{themeConfig.templateName}</LogoText>}
     </div>
   )
 }

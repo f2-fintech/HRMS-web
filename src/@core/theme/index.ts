@@ -24,23 +24,23 @@ const theme = (mode: SystemMode, direction: Theme['direction']): Theme => {
     colorSchemes: colorSchemes(),
     ...spacing,
     shape: {
-      borderRadius: 6,
+      borderRadius: 10,
       customBorderRadius: {
-        xs: 2,
-        sm: 4,
-        md: 6,
-        lg: 8,
-        xl: 10
+        xs: 4,
+        sm: 6,
+        md: 10,
+        lg: 14,
+        xl: 18
       }
     },
     shadows: shadows(mode),
     typography: typography(inter.style.fontFamily),
     customShadows: customShadows(mode),
     mainColorChannels: {
-      light: '46 38 61',
-      dark: '231 227 252',
-      lightShadow: '46 38 61',
-      darkShadow: '19 17 32'
+      light: '15 23 42',
+      dark: '226 232 240',
+      lightShadow: '15 23 42',
+      darkShadow: '2 6 23'
     }
   } as Theme
 }

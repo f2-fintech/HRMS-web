@@ -4,7 +4,6 @@ import { useDispatch, useSelector } from 'react-redux'
 import dayjs from 'dayjs'
 import {
   Card,
-  CardHeader,
   CardContent,
   Typography,
   Avatar,
@@ -15,16 +14,19 @@ import {
   Divider,
   Box,
   Grid,
-  Tooltip
+  Tooltip,
+  Chip,
+  alpha,
+  useTheme
 } from '@mui/material'
-import CakeIcon from '@mui/icons-material/Cake'
-import PersonIcon from '@mui/icons-material/Person'
+import CakeRoundedIcon from '@mui/icons-material/CakeRounded'
+import CelebrationRoundedIcon from '@mui/icons-material/CelebrationRounded'
+import PersonRoundedIcon from '@mui/icons-material/PersonRounded'
 
 import { fetchUpcomingBirthdays } from '@/redux/features/employees/employeesSlice'
 import type { AppDispatch, RootState } from '@/redux/store'
 import { utility } from '@/utility'
 import useRouterWithMount from '@/utility/useRouterWithMount'
-import { useSettings } from '@/@core/hooks/useSettings'
 
 interface UpcomingBirthdaysProps {
   companyDetails: any
@@ -32,23 +34,21 @@ interface UpcomingBirthdaysProps {
 }
 
 const UpcomingBirthdays: React.FC<UpcomingBirthdaysProps> = ({ companyDetails, loading }) => {
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
+
   const dispatch = useDispatch<AppDispatch>()
-  const { upcomingBirthdays, loadingBirthdays } = useSelector(
-    (state: RootState) => state.upcomingBirthdays
-  )
+  const { upcomingBirthdays } = useSelector((state: RootState) => state.upcomingBirthdays)
 
   const { navigateToProfile } = useRouterWithMount()
   const { capitalizeFirstLetter } = utility()
-  const { settings } = useSettings()
 
- useEffect(() => {
-  dispatch(fetchUpcomingBirthdays(30))
-}, [dispatch])
-
+  useEffect(() => {
+    dispatch(fetchUpcomingBirthdays(30))
+  }, [dispatch])
 
   const today = dayjs()
 
-  // Helper: get this year's birthday date (or next year if already passed)
   const getNextBirthdayDate = (dob: string) => {
     const birth = dayjs(dob)
     let thisYearBirthday = birth.year(today.year())
@@ -60,27 +60,14 @@ const UpcomingBirthdays: React.FC<UpcomingBirthdaysProps> = ({ companyDetails, l
     return thisYearBirthday
   }
 
-  // Today's birthdays (month/day match today)
-  const todayBirthdays = upcomingBirthdays.filter(row => {
-    const thisYearBirthday = getNextBirthdayDate(row.dob)
-    return thisYearBirthday.isSame(today, 'day')
-  })
-
-  // All upcoming excluding today
-  const upcomingWithoutToday = upcomingBirthdays.filter(row => {
-    const thisYearBirthday = getNextBirthdayDate(row.dob)
-    return !thisYearBirthday.isSame(today, 'day')
-  })
-
-  // Use upcomingWithoutToday as base
+  const todayBirthdays = upcomingBirthdays.filter(row => getNextBirthdayDate(row.dob).isSame(today, 'day'))
+  const upcomingWithoutToday = upcomingBirthdays.filter(row => !getNextBirthdayDate(row.dob).isSame(today, 'day'))
   const allUpcoming = upcomingWithoutToday
 
-  // NEXT upcoming birthday group (only if no birthday today)
   let nextBirthdayEmployees: typeof upcomingBirthdays = []
   let nextBirthdayKey: string | null = null
 
   if (todayBirthdays.length === 0 && allUpcoming.length > 0) {
-    // Group upcoming by actual next-birthday date (YYYY-MM-DD) with diff in days
     const groupedUpcoming = allUpcoming.reduce(
       (acc: Record<string, { employees: typeof upcomingBirthdays; diff: number }>, curr) => {
         const nextDate = getNextBirthdayDate(curr.dob)
@@ -101,302 +88,320 @@ const UpcomingBirthdays: React.FC<UpcomingBirthdaysProps> = ({ companyDetails, l
     const groupsArray = Object.entries(groupedUpcoming)
 
     if (groupsArray.length > 0) {
-      // Sort by diff (closest upcoming birthday)
       groupsArray.sort((a, b) => a[1].diff - b[1].diff)
-
       const [firstKey, firstValue] = groupsArray[0]
+
       nextBirthdayEmployees = firstValue.employees
       nextBirthdayKey = firstKey
     }
   }
 
-  // Remaining upcoming birthdays
   const remainingUpcoming =
     todayBirthdays.length > 0
       ? allUpcoming
       : allUpcoming.filter(employee => {
           if (!nextBirthdayKey) return true
 
-          const nextDate = getNextBirthdayDate(employee.dob)
-          const key = nextDate.format('YYYY-MM-DD')
-
-          return key !== nextBirthdayKey
+          return getNextBirthdayDate(employee.dob).format('YYYY-MM-DD') !== nextBirthdayKey
         })
+
+  const spotlightList = todayBirthdays.length > 0 ? todayBirthdays : nextBirthdayEmployees
+  const isTodaySpotlight = todayBirthdays.length > 0
 
   return (
     <Card
-      elevation={5}
       sx={{
-        margin: 'auto',
-        borderRadius: 3,
+        height: '100%',
+        borderRadius: '16px',
         overflow: 'hidden',
-        background:
-          settings.mode === 'dark'
-            ? '#333'
-            : 'linear-gradient(135deg, #1a237e 0%, #3949ab 100%)'
+        display: 'flex',
+        flexDirection: 'column'
       }}
     >
-      {/* Today's Birthdays Section */}
-      {todayBirthdays.length > 0 && (
-        <Box sx={{ textAlign: 'center', py: 3 }}>
-          <Typography
-            variant='h3'
-            sx={{
-              fontSize: '2rem',
-              color: '#64e0e2',
-              fontWeight: 800,
-              letterSpacing: 2
-            }}
-          >
-            Happy Birthday
-          </Typography>
-          <Typography
-            variant='h6'
-            sx={{
-              color: settings.mode === 'dark' ? 'rgb(255, 246, 218)' : 'rgb(255, 246, 218)',
-              fontWeight: 'bold',
-              marginTop: 2,
-              marginBottom: 2
-            }}
-          >
-            🌟 Cheers to you on your special day! Warm wishes from your{' '}
-            <span
-              style={{
-                color: 'yellow',
-                fontWeight: 'bold'
-              }}
-            >
-              {loading ? '...' : companyDetails?.name || 'Your Company'}
-            </span>{' '}
-            family. 🌟
-          </Typography>
-
-          <Grid container spacing={2} justifyContent='center'>
-            {todayBirthdays.map((row, index) => (
-              <Grid item key={index} xs={4}>
-                <Tooltip title='View Profile' arrow>
-                  <Avatar
-                    src={row.image}
-                    alt={`${row.first_name} ${row.last_name}`}
-                    sx={{
-                      width: 85,
-                      height: 85,
-                      margin: 'auto',
-                     border: `2px solid ${settings.mode === 'dark' ? '#ddd' : '#ddd'}`,
-                      boxShadow: settings.mode === 'dark' ? '0 4px 8px rgba(0, 0, 0, 0.2)' : '0 4px 8px rgba(0, 0, 0, 0.2)'
-                    }}
-                    onClick={() => navigateToProfile(row?._id)}
-                  >
-                    {!row.image && <PersonIcon />}
-                  </Avatar>
-                </Tooltip>
-                <Typography
-                  variant='h6'
-                  sx={{ color: 'white', mt: 1, textAlign: 'center' }}
-                >
-                  {capitalizeFirstLetter(row.first_name)}{' '}
-                  {capitalizeFirstLetter(row.last_name)}
-                </Typography>
-                <Typography
-                  variant='h6'
-                  sx={{ color: 'white', mt: 1, textAlign: 'center' }}
-                >
-                  {row.designation}
-                </Typography>
-              </Grid>
-            ))}
-          </Grid>
-        </Box>
-      )}
-
-      {/* Next Upcoming Birthdays Section - Only shown if no birthdays today */}
-      {todayBirthdays.length === 0 && nextBirthdayEmployees.length > 0 && (
-        <Box sx={{ textAlign: 'center', pb: 3, pt: 3 }}>
-          <Typography
-            variant='h3'
-            sx={{
-              margin: '10px',
-              fontSize: '2rem',
-              color: '#64e0e2',
-              fontWeight: 800,
-              letterSpacing: 2
-            }}
-          >
-            <div>Upcoming Birthday{nextBirthdayEmployees.length > 1 ? 's' : ''}</div>
-          </Typography>
-
-          <Typography
-            variant='h6'
-            sx={{
-              color: 'rgb(255, 246, 218)',
-              fontWeight: 'bold',
-              marginTop: 1,
-              marginBottom: 1
-            }}
-          >
-            Coming up on{' '}
-            {dayjs(nextBirthdayEmployees[0].dob).format('D MMM')}!
-          </Typography>
-
-          <Grid container spacing={2} justifyContent='center' sx={{ mt: 1 }}>
-            {nextBirthdayEmployees.map((employee, index) => (
-              <Grid item key={index} xs={4}>
-                <Tooltip title='View profile' arrow>
-                  <Avatar
-                    src={employee.image}
-                    alt={`${employee.first_name} ${employee.last_name}`}
-                    sx={{
-                      width: 87,
-                      height: 87,
-                      margin: 'auto',
-                      border: '2px solid #ddd',
-                      boxShadow: '0 4px 8px rgba(0, 0, 0, 0.2)',
-                      cursor: 'pointer'
-                    }}
-                    onClick={() => navigateToProfile(employee?._id)}
-                  >
-                    {!employee.image && <PersonIcon />}
-                  </Avatar>
-                </Tooltip>
-                <Typography
-                  variant='h6'
-                  sx={{ color: 'white', mt: 1, textAlign: 'center' }}
-                >
-                  {capitalizeFirstLetter(employee.first_name)}{' '}
-                  {capitalizeFirstLetter(employee.last_name)}
-                </Typography>
-                <Typography
-                  variant='body2'
-                  sx={{ color: '#64e0e2', textAlign: 'center', mt: 2 }}
-                >
-                  {employee.designation}
-                </Typography>
-              </Grid>
-            ))}
-          </Grid>
-        </Box>
-      )}
-
-      {/* Other Upcoming Birthdays Section */}
-      <Card
-      sx={{
-          borderRadius: '20px',
-          overflow: 'hidden',
-          boxShadow: 3,
-          backgroundColor: settings.mode === 'dark' ? '#333' : 'white',
-          border: settings.mode === 'dark' ? '1px solid #444' : '1px solid #ddd'
+      {/* Card Header */}
+      <Box
+        sx={{
+          px: 4.5,
+          py: 3,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          borderBottom: '1px solid',
+          borderColor: 'divider'
         }}
       >
-        <CardHeader
-          title={
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-              <CakeIcon color='primary' />
-              <Typography
-                variant='h5'
-                sx={{
-                  color: settings.mode === 'dark' ? 'white' : '#333',
-                  fontWeight: 'bold'
-                }}
-              >
-                Other Upcoming Birthdays
-              </Typography>
-            </Box>
-          }
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5 }}>
+          <Box
+            sx={{
+              width: 40,
+              height: 40,
+              borderRadius: '11px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: isDark
+                ? alpha('#EC4899', 0.2)
+                : 'linear-gradient(135deg, #FCE7F3 0%, #FBCFE8 100%)',
+              color: isDark ? '#F472B6' : '#DB2777',
+              flexShrink: 0
+            }}
+          >
+            <CakeRoundedIcon fontSize='small' />
+          </Box>
+          <Box>
+            <Typography variant='h6' fontWeight={700} sx={{ lineHeight: 1.2 }}>
+              Birthdays
+            </Typography>
+            <Typography variant='caption' color='text.secondary'>
+              Next 30 days celebrations
+            </Typography>
+          </Box>
+        </Box>
+
+        <Chip
+          label={`${upcomingBirthdays.length} Upcoming`}
+          size='small'
           sx={{
-            backgroundColor: settings.mode === 'dark' ? '#333' : 'white',
-            borderBottom: '1px solid #ddd',
-            py: 2
+            fontWeight: 700,
+            bgcolor: isDark ? alpha('#EC4899', 0.18) : '#FDF2F8',
+            color: isDark ? '#F472B6' : '#BE185D',
+            border: '1px solid',
+            borderColor: isDark ? alpha('#F472B6', 0.28) : alpha('#EC4899', 0.24)
           }}
         />
-        <CardContent sx={{ p: 0 }}>
-          {remainingUpcoming.length === 0 ? (
-            <Typography
-              variant='body2'
-              sx={{ p: 2, textAlign: 'center', color: '#666' }}
-            >
-              No more upcoming birthdays
-            </Typography>
-          ) : (
-            <List disablePadding>
-              {remainingUpcoming.map((row, index) => (
-                <React.Fragment key={index}>
-                  {index > 0 && <Divider variant='inset' component='li' />}
-                  <ListItem
-                    alignItems='center'
-                    sx={{
-                      py: 1.5,
-                      px: 2,
-                      '&:hover': {
-                        backgroundColor:
-                          settings.mode === 'dark' ? '#444' : '#f9f9f9',
-                        transition: 'background-color 0.3s ease'
-                      }
-                    }}
-                  >
-                    <ListItemAvatar>
+      </Box>
+
+      <CardContent sx={{ px: 4.5, pt: 4, pb: 4, flex: 1, display: 'flex', flexDirection: 'column', gap: 3.5 }}>
+        {/* Spotlight Band */}
+        {spotlightList.length > 0 && (
+          <Box
+            sx={{
+              px: 4,
+              py: 4.25,
+              borderRadius: '14px',
+              textAlign: 'center',
+              position: 'relative',
+              overflow: 'hidden',
+              background: isDark
+                ? 'linear-gradient(135deg, #311042 0%, #581C87 55%, #831843 100%)'
+                : 'linear-gradient(135deg, #3730A3 0%, #7E22CE 54%, #DB2777 100%)',
+              border: '1px solid rgba(255, 255, 255, 0.14)',
+              boxShadow: isDark
+                ? '0 8px 24px rgba(0, 0, 0, 0.35)'
+                : '0 8px 22px rgba(126, 34, 206, 0.22)',
+              color: '#FFFFFF'
+            }}
+          >
+            <Box
+              sx={{
+                position: 'absolute',
+                top: -36,
+                right: -36,
+                width: 120,
+                height: 120,
+                borderRadius: '50%',
+                bgcolor: 'rgba(255,255,255,0.08)',
+                pointerEvents: 'none'
+              }}
+            />
+            <Chip
+              icon={<CelebrationRoundedIcon sx={{ fontSize: '14px !important', color: '#FDE68A !important' }} />}
+              label={
+                isTodaySpotlight
+                  ? 'Happy Birthday Today!'
+                  : `Coming up on ${dayjs(nextBirthdayEmployees[0].dob).format('D MMM')}`
+              }
+              size='small'
+              sx={{
+                mb: 2,
+                bgcolor: 'rgba(255,255,255,0.16)',
+                color: '#FFFFFF',
+                fontWeight: 700,
+                border: '1px solid rgba(255,255,255,0.24)'
+              }}
+            />
+
+            {isTodaySpotlight && (
+              <Typography variant='body2' sx={{ color: 'rgba(255,255,255,0.92)', mb: 3, fontWeight: 500 }}>
+                Warm wishes from your{' '}
+                <Box component='span' sx={{ color: '#FDE68A', fontWeight: 700 }}>
+                  {loading ? '...' : companyDetails?.name || 'Company'}
+                </Box>{' '}
+                family!
+              </Typography>
+            )}
+
+            <Grid container spacing={2} justifyContent='center'>
+              {spotlightList.map((emp, index) => {
+                const spotInitials =
+                  `${(emp.first_name?.[0] || '').toUpperCase()}${(emp.last_name?.[0] || '').toUpperCase()}` || ''
+
+                return (
+                  <Grid item key={emp._id || index} xs={6} sm={4}>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
                       <Tooltip title='View Profile' arrow>
                         <Avatar
-                          src={row.image}
-                          alt={`${row.first_name} ${row.last_name}`}
+                          src={emp.image}
+                          alt={`${emp.first_name} ${emp.last_name}`}
+                          onClick={() => navigateToProfile(emp?._id)}
                           sx={{
-                            width: 56,
-                            height: 56,
-                            border: '3px solid #ddd',
-                            transition: 'transform 0.3s ease',
+                            width: 72,
+                            height: 72,
+                            border: '3px solid #FDE68A',
+                            boxShadow: '0 8px 22px rgba(0, 0, 0, 0.28)',
+                            background: emp.image
+                              ? undefined
+                              : 'linear-gradient(135deg, #FB7185 0%, #E11D48 100%)',
+                            color: '#FFFFFF',
+                            fontWeight: 800,
+                            fontSize: '1.15rem',
                             cursor: 'pointer',
-                            '&:hover': {
-                              transform: 'scale(1.1)'
-                            }
+                            transition: 'transform 0.2s ease',
+                            '&:hover': { transform: 'scale(1.06)' }
                           }}
-                          onClick={() => navigateToProfile(row?._id)}
                         >
-                          {!row.image && <PersonIcon />}
+                          {!emp.image && (spotInitials || <PersonRoundedIcon />)}
                         </Avatar>
                       </Tooltip>
-                    </ListItemAvatar>
-                    <ListItemText
-                      primary={
-                        <Typography
-                          sx={{
-                            color: settings.mode === 'dark' ? 'white' : '#333',
-                            fontWeight: 'bold'
-                          }}
-                          variant='subtitle1'
-                        >
-                          {capitalizeFirstLetter(row.first_name)}{' '}
-                          {capitalizeFirstLetter(row.last_name)}
-                        </Typography>
-                      }
-                      secondary={
-                        <Box>
-                          <Typography
-                            component='span'
-                            variant='body2'
+                      <Typography variant='subtitle2' sx={{ color: '#FFFFFF', fontWeight: 700, lineHeight: 1.25 }}>
+                        {capitalizeFirstLetter(emp.first_name)} {capitalizeFirstLetter(emp.last_name)}
+                      </Typography>
+                      <Typography variant='caption' sx={{ color: 'rgba(255,255,255,0.82)' }} noWrap>
+                        {emp.designation}
+                      </Typography>
+                    </Box>
+                  </Grid>
+                )
+              })}
+            </Grid>
+          </Box>
+        )}
+
+        {/* Remaining Upcoming List */}
+        <Box
+          sx={{
+            flex: 1,
+            borderRadius: '14px',
+            border: '1px solid',
+            borderColor: 'divider',
+            overflow: 'hidden',
+            bgcolor: 'background.paper'
+          }}
+        >
+          <Box
+            sx={{
+              px: 3.5,
+              py: 2,
+              borderBottom: '1px solid',
+              borderColor: 'divider',
+              bgcolor: isDark ? 'rgba(255,255,255,0.03)' : '#F8FAFC'
+            }}
+          >
+            <Typography
+              variant='caption'
+              fontWeight={700}
+              color='text.secondary'
+              sx={{ textTransform: 'uppercase', letterSpacing: '0.06em' }}
+            >
+              Other Upcoming Birthdays
+            </Typography>
+          </Box>
+
+          {remainingUpcoming.length === 0 ? (
+            <Box sx={{ py: 5, textAlign: 'center' }}>
+              <Typography variant='body2' color='text.secondary'>
+                No more upcoming birthdays
+              </Typography>
+            </Box>
+          ) : (
+            <List disablePadding sx={{ maxHeight: 310, overflowY: 'auto' }}>
+              {remainingUpcoming.map((row, index) => {
+                const daysLeft = getNextBirthdayDate(row.dob).startOf('day').diff(today.startOf('day'), 'day')
+                const countdownText = daysLeft === 0 ? 'Today' : daysLeft === 1 ? 'Tomorrow' : `In ${daysLeft}d`
+
+                const rowInitials =
+                  `${(row.first_name?.[0] || '').toUpperCase()}${(row.last_name?.[0] || '').toUpperCase()}` || ''
+
+                return (
+                  <React.Fragment key={row._id || index}>
+                    {index > 0 && <Divider />}
+                    <ListItem
+                      sx={{
+                        py: 2.25,
+                        px: 3.5,
+                        transition: 'background-color 0.2s ease',
+                        '&:hover': { bgcolor: isDark ? alpha('#EC4899', 0.06) : '#FFF5F8' }
+                      }}
+                    >
+                      <ListItemAvatar sx={{ minWidth: 56 }}>
+                        <Tooltip title='View Profile' arrow>
+                          <Avatar
+                            src={row.image}
+                            alt={`${row.first_name} ${row.last_name}`}
+                            onClick={() => navigateToProfile(row?._id)}
                             sx={{
-                              color: settings.mode === 'dark' ? '#fff' : '#666',
-                              display: 'block'
+                              width: 44,
+                              height: 44,
+                              cursor: 'pointer',
+                              border: `2px solid ${alpha('#EC4899', 0.35)}`,
+                              background: row.image
+                                ? undefined
+                                : 'linear-gradient(135deg, #FB7185 0%, #E11D48 100%)',
+                              color: '#FFFFFF',
+                              fontWeight: 700,
+                              fontSize: '0.82rem'
                             }}
                           >
-                            {dayjs(row.dob).format('D MMM')}
+                            {!row.image && (rowInitials || <PersonRoundedIcon fontSize='small' />)}
+                          </Avatar>
+                        </Tooltip>
+                      </ListItemAvatar>
+
+                      <ListItemText
+                        primary={
+                          <Typography variant='subtitle2' fontWeight={700} color='text.primary'>
+                            {capitalizeFirstLetter(row.first_name)} {capitalizeFirstLetter(row.last_name)}
                           </Typography>
-                          <Typography
-                            component='span'
-                            variant='body2'
-                            sx={{ color: '#2196F3' }}
-                          >
+                        }
+                        secondary={
+                          <Typography variant='caption' color='text.secondary' display='block' noWrap>
                             {row.designation}
                           </Typography>
-                        </Box>
-                      }
-                    />
-                    <CakeIcon color='primary' fontSize='small' sx={{ opacity: 0.7 }} />
-                  </ListItem>
-                </React.Fragment>
-              ))}
+                        }
+                      />
+
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexShrink: 0 }}>
+                        <Chip
+                          label={countdownText}
+                          size='small'
+                          sx={{
+                            fontWeight: 700,
+                            fontSize: '0.68rem',
+                            bgcolor: isDark ? alpha('#EC4899', 0.18) : '#FDF2F8',
+                            color: isDark ? '#F472B6' : '#BE185D',
+                            border: '1px solid',
+                            borderColor: isDark ? alpha('#F472B6', 0.25) : alpha('#EC4899', 0.2)
+                          }}
+                        />
+                        <Chip
+                          label={dayjs(row.dob).format('D MMM')}
+                          size='small'
+                          sx={{
+                            fontWeight: 700,
+                            fontSize: '0.72rem',
+                            bgcolor: isDark ? alpha('#6366F1', 0.18) : '#EEF2FF',
+                            color: isDark ? '#A5B4FC' : '#3B2FD9'
+                          }}
+                        />
+                      </Box>
+                    </ListItem>
+                  </React.Fragment>
+                )
+              })}
             </List>
           )}
-        </CardContent>
-      </Card>
+        </Box>
+      </CardContent>
     </Card>
   )
 }

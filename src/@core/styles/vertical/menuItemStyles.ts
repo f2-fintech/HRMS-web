@@ -1,5 +1,4 @@
 // MUI Imports
-import { lighten } from '@mui/material/styles'
 import type { Theme } from '@mui/material/styles'
 
 // Type Imports
@@ -11,10 +10,11 @@ import { menuClasses } from '@menu/utils/menuClasses'
 const menuItemStyles = (theme: Theme): MenuItemStyles => {
   return {
     root: {
-      marginBlockStart: theme.spacing(1.5),
+      marginBlockStart: theme.spacing(1),
       [`&.${menuClasses.subMenuRoot}.${menuClasses.open} > .${menuClasses.button}, &.${menuClasses.subMenuRoot} > .${menuClasses.button}.${menuClasses.active}`]:
       {
-        backgroundColor: 'var(--mui-palette-action-selected) !important'
+        backgroundColor:
+          theme.palette.mode === 'dark' ? 'rgba(99, 102, 241, 0.14) !important' : 'rgba(59, 47, 217, 0.08) !important'
       },
       [`&.${menuClasses.disabled} > .${menuClasses.button}`]: {
         color: 'var(--mui-palette-text-disabled)',
@@ -23,8 +23,9 @@ const menuItemStyles = (theme: Theme): MenuItemStyles => {
         }
       },
       [`&:not(.${menuClasses.subMenuRoot}) > .${menuClasses.button}.${menuClasses.active}`]: {
-        color: 'var(--mui-palette-primary-contrastText)',
-        background: '#2c3ce3',
+        color: '#FFFFFF',
+        background: 'linear-gradient(135deg, #272178 0%, #3B2FD9 100%)',
+        boxShadow: '0 4px 12px rgba(59, 47, 217, 0.26)',
         [`& .${menuClasses.icon}`]: {
           color: 'inherit'
         }
@@ -35,23 +36,33 @@ const menuItemStyles = (theme: Theme): MenuItemStyles => {
       '&:has(.MuiChip-root)': {
         paddingBlock: theme.spacing(1.75)
       },
-      paddingInlineStart: theme.spacing(5.5),
-      paddingInlineEnd: theme.spacing(3.5),
-      borderStartEndRadius: 50,
-      borderEndEndRadius: 50,
+      paddingInlineStart: theme.spacing(3),
+      paddingInlineEnd: theme.spacing(3),
+      borderRadius: '10px',
+      fontSize: '0.86rem',
+      fontWeight: active ? 600 : 500,
+      transition: 'background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease',
       ...(!active && {
         '&:hover, &:focus-visible': {
-          backgroundColor: 'var(--mui-palette-action-hover)'
+          backgroundColor:
+            theme.palette.mode === 'dark' ? 'rgba(99, 102, 241, 0.1)' : 'rgba(59, 47, 217, 0.07)',
+          color: 'var(--mui-palette-primary-main)',
+          [`& .${menuClasses.icon}`]: {
+            color: 'var(--mui-palette-primary-main)'
+          }
         },
         '&[aria-expanded="true"]': {
-          backgroundColor: 'var(--mui-palette-action-selected)'
+          backgroundColor:
+            theme.palette.mode === 'dark' ? 'rgba(99, 102, 241, 0.12)' : 'rgba(59, 47, 217, 0.08)'
         }
       })
     }),
     icon: ({ level }) => ({
       ...(level === 0 && {
-        fontSize: '1.375rem',
-        marginInlineEnd: theme.spacing(2)
+        fontSize: '1.22rem',
+        marginInlineEnd: theme.spacing(2.5),
+        color: 'var(--mui-palette-text-secondary)',
+        transition: 'color 0.18s ease'
       }),
       ...(level > 0 && {
         fontSize: '0.75rem',
