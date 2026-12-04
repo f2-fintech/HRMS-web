@@ -7,7 +7,7 @@ import { useRef } from 'react'
 import Link from 'next/link'
 
 // MUI Imports
-import { styled, useTheme } from '@mui/material/styles'
+import { useTheme } from '@mui/material/styles'
 
 // Component Imports
 import VerticalNav, { NavHeader } from '@menu/vertical-menu'
@@ -65,10 +65,12 @@ const Navigation = () => {
     <VerticalNav customStyles={navigationCustomStyles(theme)}>
       {/* Nav Header including Logo & nav toggle icons  */}
       <NavHeader>
-        <Link href='/'>
+        <Link href='/' className='flex items-center justify-center flex-1'>
           <Logo />
         </Link>
-        {isBreakpointReached && <i className='ri-close-line text-xl' onClick={() => toggleVerticalNav(false)} />}
+        {isBreakpointReached && (
+          <i className='ri-close-line text-xl cursor-pointer' onClick={() => toggleVerticalNav(false)} />
+        )}
       </NavHeader>
       {/* <StyledBoxForShadow ref={shadowRef} /> */}
       <VerticalMenu scrollMenu={scrollMenu} />

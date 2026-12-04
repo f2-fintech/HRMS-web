@@ -2250,13 +2250,13 @@ const PunchInOut: React.FC<PunchInOutProps & { isMinimalView?: boolean }> = ({
         const referenceTime9AM = new Date('1970-01-01T09:00:00');
         const referenceTime10_15AM = new Date('1970-01-01T10:15:00');
         let punchMessage = '';
-        if (punchInTime) {
-            if (punchInTime <= referenceTime10_15AM && punchInTime >= referenceTime9AM) {
-                punchMessage = 'Good Morning! Have a great day at work.';
-            } else if (punchInTime > referenceTime10_15AM) {
-                punchMessage = 'You are marked as Late Today.';
-            }
-        }
+        // if (punchInTime) {
+        //     if (punchInTime <= referenceTime10_15AM && punchInTime >= referenceTime9AM) {
+        //         punchMessage = 'Good Morning! Have a great day at work.';
+        //     } else if (punchInTime > referenceTime10_15AM) {
+        //         punchMessage = 'You are marked as Late Today.';
+        //     }
+        // }
 
         return (
             <>
@@ -2273,7 +2273,7 @@ const PunchInOut: React.FC<PunchInOutProps & { isMinimalView?: boolean }> = ({
                 </Snackbar>
 
                 {/* newcode */}
-                {userData &&
+                {/* {userData &&
                     (!userData?.personalDetails ||
                         !userData?.bankDetails ||
                         !userData?.documents) && (
@@ -2316,7 +2316,7 @@ const PunchInOut: React.FC<PunchInOutProps & { isMinimalView?: boolean }> = ({
                                 Complete your HRMS profile details
                             </MuiAlert>
                         </Snackbar>
-                    )}
+                    )} */}
 
                 {/* Field Punch In Image Modal */}
                 {showPunchInImageModal && (
@@ -2366,147 +2366,198 @@ const PunchInOut: React.FC<PunchInOutProps & { isMinimalView?: boolean }> = ({
                     <ImageLightbox src={lightboxSrc} onClose={() => setLightboxSrc(null)} />
                 )}
 
-                <div className={`flex flex-col items-center justify-center gap-2 p-2 rounded-xl shadow-lg mt-4 mx-auto ${settings.mode === 'dark' ? 'bg-gray-800' : 'bg-gradient-to-r from-indigo-900 to-blue-700'}`}>
+                <div
+                    className="flex flex-col justify-between gap-4 p-5 rounded-2xl h-full text-white"
+                    style={{
+                        background:
+                            settings.mode === 'dark'
+                                ? 'linear-gradient(135deg, #171547 0%, #262075 60%, #312E81 100%)'
+                                : 'linear-gradient(135deg, #272178 0%, #352D9E 52%, #3B2FD9 100%)',
+                        border: '1px solid rgba(255, 255, 255, 0.14)',
+                        boxShadow:
+                            settings.mode === 'dark'
+                                ? '0 8px 24px rgba(0, 0, 0, 0.36)'
+                                : '0 8px 24px rgba(39, 33, 120, 0.22)',
+                    }}
+                >
                     {isPunchDisabledDueToMobile && (
-                        <div className="text-center font-bold text-red-300 bg-red-900/40 p-1 rounded-lg w-full mb-2 border border-red-500">
+                        <div className="text-center font-bold text-red-200 bg-red-900/40 p-1.5 rounded-lg w-full border border-red-400/50 text-xs">
                             🚫 Mobile devices cannot Punch In/Out. Use Desktop/Laptop.
                         </div>
                     )}
 
-                    {punchMessage && (
-                        <div className="text-center font-bold text-yellow-300 bg-black/20 p-3 rounded-lg w-full mb-9">
-                            {punchMessage}
-                        </div>
-                    )}
+                    {/* Top Greeting Banner */}
+                    {/* <div
+                        className={`w-full text-center text-xs font-semibold px-3 py-1.5 rounded-xl border ${
+                            punchMessage.includes('Late')
+                                ? 'bg-amber-400/15 border-amber-300/35 text-amber-200'
+                                : 'bg-white/10 border-white/15 text-white/95'
+                        }`}
+                    >
+                        {punchMessage || 'Good Morning! Have a great day at work.'}
+                    </div> */}
 
-                    <div className="flex items-center gap-3 w-full">
-                        <div className="relative group cursor-pointer" onClick={() => navigateToProfile(userData?._id)}>
-                            <img
-                                alt={userData?.first_name || 'User'}
-                                src={userData?.image || '/images/avatars/default.png'}
-                                className="w-14 h-14 rounded-full border-2 border-white/70 object-cover"
-                            />
-                            <span className="absolute bottom-0.5 right-0.5 w-3 h-3 rounded-full bg-green-400 border-2 border-white" />
-                            <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-1/2 bg-blue-500 text-white text-xs py-0.5 px-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                                View Profile
+                    {/* Top Header: Avatar + Name/Designation + Take Break & Raise Query Pills */}
+                    <div className="flex items-center justify-between gap-3 w-full pb-3 border-b border-white/15">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <div className="relative group cursor-pointer shrink-0" onClick={() => navigateToProfile(userData?._id)}>
+                                {userData?.image ? (
+                                    <img
+                                        alt={userData?.first_name || 'User'}
+                                        src={userData.image}
+                                        className="w-12 h-12 rounded-full border-2 border-white/75 object-cover"
+                                    />
+                                ) : (
+                                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-orange-500 to-pink-500 flex items-center justify-center text-white font-bold text-base border-2 border-white/40">
+                                        {`${userData?.first_name?.[0] || ''}${userData?.last_name?.[0] || ''}`.toUpperCase() || 'U'}
+                                    </div>
+                                )}
+                                <span
+                                    className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[#272178] ${punchState.isPunchIn ? 'bg-emerald-400' : 'bg-slate-300'
+                                        }`}
+                                />
+                            </div>
+
+                            <div className="min-w-0 flex-1">
+                                <p
+                                    onClick={() => navigateToProfile(userData?._id)}
+                                    className="text-white font-bold text-sm truncate cursor-pointer hover:underline"
+                                >
+                                    {userData?.first_name} {userData?.last_name}
+                                </p>
+                                <p className="text-white/75 text-xs truncate">{userDesg || 'Employee'}</p>
                             </div>
                         </div>
 
-                        <div className="flex-1 min-w-0">
-                            <p className="text-white font-medium text-sm truncate">
-                                {userData?.first_name} {userData?.last_name}
-                            </p>
-                            <p className="text-white/60 text-xs truncate">{userDesg || 'Not Found'}</p>
-                        </div>
-
-                        <div className="flex flex-col gap-1.5">
+                        <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
                             <button
                                 onClick={(e) => { e.stopPropagation(); router.push('/breaksheets') }}
-                                className="flex items-center gap-1 px-3 py-1 rounded-full bg-yellow-400 hover:bg-yellow-500 text-black text-xs font-medium whitespace-nowrap"
+                                className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/15 text-white text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
                             >
                                 Take Break
                             </button>
                             <button
                                 onClick={(e) => { e.stopPropagation(); router.push('/queries') }}
-                                className="flex items-center gap-1 px-3 py-1 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-xs font-medium whitespace-nowrap"
+                                className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/15 text-white text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
                             >
                                 Raise Query
                             </button>
                         </div>
                     </div>
 
-                    <div className="w-full h-px bg-white/15" />
+                    {/* Centered Hero: Date, Live Timer, Working Hours Summary & Work Mode */}
+                    <div className="flex flex-col items-center justify-center text-center gap-2.5 w-full flex-1 py-1">
+                        <div className="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold tracking-wider uppercase text-white/85">
+                            {new Date().toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase()} ·{' '}
+                            {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase()}
+                        </div>
 
-                    <button
-                        onClick={() => setShowHoursModal(true)}
-                        style={{
-                            display: 'flex', alignItems: 'center', gap: '6px',
-                            background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)',
-                            borderRadius: '10px', padding: '7px 16px', color: '#fff',
-                            fontSize: '12px', fontWeight: 600, cursor: 'pointer',
-                            width: '100%', justifyContent: 'center',
-                            letterSpacing: '0.03em', transition: 'background 0.2s',
-                        }}
-                        onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.2)')}
-                        onMouseLeave={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.12)')}
-                    >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
-                        </svg>
-                        View Working Hours
-                        <span style={{ marginLeft: '2px', opacity: 0.7, fontSize: '11px' }}>
-                            {formatTime(totalWorkingHours?.total)}
-                        </span>
-                    </button>
+                        <div className="text-5xl font-extrabold tracking-tight text-white tabular-nums leading-none py-0.5">
+                            {punchState.isPunchIn && timer
+                                ? timer.replace(/h /g, ':').replace(/m /g, ':').replace(/s$/g, '')
+                                : '00:00:00'}
+                        </div>
 
-                    <h2 className="font-bold text-center mb-9 text-white text-xl">
-                        {new Date().toLocaleDateString('en-US', { weekday: 'long' })}
-                    </h2>
+                        {/* <button
+                            type="button"
+                            onClick={() => setShowHoursModal(true)}
+                            className="text-center text-xs text-white/90 hover:text-white transition-colors cursor-pointer bg-white/10 hover:bg-white/15 border border-white/15 rounded-full px-3.5 py-1 flex items-center justify-center gap-1.5 flex-wrap"
+                            title="View Working Hours Breakdown"
+                        >
+                            <span>
+                                Aaj ka kaam time:{' '}
+                                <strong className="text-white font-bold">
+                                    {`${totalWorkingHours?.total?.h || totalWorkingHours?.total?.hours || 0}h ${totalWorkingHours?.total?.m || totalWorkingHours?.total?.minutes || 0}m`}
+                                </strong>
+                            </span>
+                            <span className="opacity-60">·</span>
+                            <span className="text-white/85">View breakdown</span>
+                        </button> */}
 
-                    <div className="flex gap-2 mb-2 justify-center">
-                        {['HOME', 'OFFICE', 'FIELD'].map((t) => (
-                            <button
-                                key={t}
-                                onClick={() => handleTypeClick(t as any)}
-                                disabled={switching || disablePunch || isPunchDisabledDueToMobile}
-                                className={`px-3 py-1 rounded text-xs font-medium ${punchType === t ? 'bg-yellow-400 text-black' : 'bg-white/20 text-white'} ${switching || isPunchDisabledDueToMobile ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                title={punchState.isPunchIn ? 'Switch active punch to this type (no punch-out needed)' : ''}
-                            >
-                                {switching && punchType !== t ? '...' : t}
-                            </button>
-                        ))}
+                        {/* Work Mode Segmented Pill Toggle */}
+                        <div className="flex flex-col gap-2 w-full items-center pt-1">
+                            <div className="inline-flex items-center p-1 rounded-xl bg-white/15 border border-white/15 gap-1">
+                                {(['HOME', 'OFFICE', 'FIELD'] as const).map((t) => {
+                                    const label = t.charAt(0) + t.slice(1).toLowerCase()
+                                    const isActive = punchType === t
+
+                                    return (
+                                        <button
+                                            key={t}
+                                            onClick={() => handleTypeClick(t)}
+                                            disabled={switching || disablePunch || isPunchDisabledDueToMobile}
+                                            className={`px-5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border-0 ${isActive
+                                                ? 'bg-white text-[#272178] shadow-sm font-bold'
+                                                : 'bg-transparent text-white/85 hover:text-white hover:bg-white/10'
+                                                } ${switching || isPunchDisabledDueToMobile ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                            title={punchState.isPunchIn ? 'Switch active punch to this type (no punch-out needed)' : ''}
+                                        >
+                                            {switching && !isActive ? '...' : label}
+                                        </button>
+                                    )
+                                })}
+                            </div>
+
+                            {canAddFieldLog && (
+                                <button
+                                    onClick={() => setShowFieldLogModal(true)}
+                                    className="flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white border-0 rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer w-full transition-colors"
+                                >
+                                    <span>🤝 Add Field Meeting</span>
+                                    {latestActivePunch?.contacts?.length > 0 && (
+                                        <span className="bg-white/25 rounded-full px-2 py-0.5 text-[11px]">
+                                            {latestActivePunch.contacts.length}
+                                        </span>
+                                    )}
+                                </button>
+                            )}
+                        </div>
                     </div>
 
-                    {/* 👈 NEW: Add Field Meeting button — sirf FIELD + punched-in ho tab dikhega */}
-                    {canAddFieldLog && (
-                        <button
-                            onClick={() => setShowFieldLogModal(true)}
-                            style={{
-                                display: 'flex', alignItems: 'center', gap: 6,
-                                background: '#16a34a', border: 'none', borderRadius: 10,
-                                padding: '7px 16px', color: '#fff', fontSize: 12, fontWeight: 600,
-                                cursor: 'pointer', width: '100%', justifyContent: 'center', marginBottom: 6,
-                            }}
-                        >
-                            🤝 Add Field Meeting
-                            {latestActivePunch?.contacts?.length > 0 && (
-                                <span style={{
-                                    background: 'rgba(255,255,255,0.25)', borderRadius: 99,
-                                    padding: '1px 7px', fontSize: 11,
-                                }}>
-                                    {latestActivePunch.contacts.length}
-                                </span>
-                            )}
-                        </button>
-                    )}
-
-                    <div className="flex justify-around items-center w-full gap-4">
-                        <div className="text-center">
+                    {/* Bottom Action Buttons (Day Begin / Day End) & Status Line */}
+                    <div className="flex flex-col gap-2 w-full">
+                        <div className="grid grid-cols-2 gap-3 w-full">
                             <button
                                 onClick={handlePunchIn}
                                 disabled={punchState.isPunchInDisabled || disablePunch || isPunchDisabledDueToMobile}
-                                className={`mb-2 px-4 py-2 rounded-lg ${punchState.isPunchInDisabled || disablePunch || isPunchDisabledDueToMobile ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-green-500 hover:bg-green-600 text-white'}`}
-                                title={isPunchDisabledDueToMobile ? "Mobile devices not allowed. Use Desktop/Laptop." : ""}
+                                className={`py-2.5 px-4 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1.5 border ${punchState.isPunchInDisabled || disablePunch || isPunchDisabledDueToMobile
+                                    ? 'bg-white/15 text-white/55 border-white/15 cursor-not-allowed'
+                                    : 'bg-white hover:bg-slate-100 text-[#272178] border-white shadow-md cursor-pointer'
+                                    }`}
+                                title={isPunchDisabledDueToMobile ? 'Mobile devices not allowed. Use Desktop/Laptop.' : ''}
                             >
-                                Day Begin
+                                {!punchState.isPunchInDisabled && <span>▶</span>}
+                                <span>Day Begin</span>
                             </button>
-                            {punchState.startTime && <div className="text-sm text-white">{punchState.startTime}</div>}
-                        </div>
 
-                        <div className="text-white font-bold text-sm text-center">
-                            {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
-                        </div>
-
-                        <div className="text-center">
                             <button
                                 onClick={handlePunchOut}
                                 disabled={punchState.isPunchOutDisabled || disablePunch || isPunchDisabledDueToMobile}
-                                className={`mb-2 px-4 py-2 rounded-lg ${punchState.isPunchOutDisabled || disablePunch || isPunchDisabledDueToMobile ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-red-500 hover:bg-red-600 text-white'}`}
-                                title={isPunchDisabledDueToMobile ? "Mobile devices not allowed. Use Desktop/Laptop." : ""}
+                                className={`py-2.5 px-4 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1.5 border ${punchState.isPunchOutDisabled || disablePunch || isPunchDisabledDueToMobile
+                                    ? 'bg-white/10 text-white/45 border-white/20 cursor-not-allowed'
+                                    : 'bg-rose-500 hover:bg-rose-600 text-white border-rose-400 shadow-md cursor-pointer'
+                                    }`}
+                                title={isPunchDisabledDueToMobile ? 'Mobile devices not allowed. Use Desktop/Laptop.' : ''}
                             >
-                                Day End
+                                <span>Day End</span>
                             </button>
-                            {punchState.endTime && <div className="text-sm text-white">{punchState.endTime}</div>}
+                        </div>
+
+                        <div className="text-xs text-white/75 flex items-center justify-between gap-2">
+                            <span>
+                                {punchState.isPunchIn && punchState.startTime
+                                    ? `Day Begin: ${punchState.startTime}`
+                                    : punchState.endTime
+                                        ? `Day End: ${punchState.endTime}`
+                                        : 'Abhi tak Day Begin nahi kiya'}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => setShowHoursModal(true)}
+                                className="text-white/80 hover:text-white underline bg-transparent border-0 p-0 cursor-pointer text-[11px] font-medium"
+                            >
+                                View BreakDown
+                            </button>
                         </div>
                     </div>
                 </div>

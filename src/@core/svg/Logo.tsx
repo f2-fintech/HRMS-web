@@ -1,7 +1,9 @@
 import React, { useEffect } from 'react'
+
 import { useDispatch, useSelector } from 'react-redux'
+
 import { fetchConfiguration } from '@/redux/features/configuration/configurationSlice'
-import { RootState, AppDispatch } from '@/redux/store'
+import type { RootState, AppDispatch } from '@/redux/store'
 
 const Logo = () => {
   const dispatch = useDispatch<AppDispatch>()
@@ -16,8 +18,8 @@ const Logo = () => {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '180px' }}>
-        <div className='spinner'></div>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '56px', width: '56px' }}>
+        <div className='spinner' />
       </div>
     )
   }
@@ -26,9 +28,14 @@ const Logo = () => {
     <img
       src={configuration?.image || '/images/logos/placeholder-logo.png'}
       alt='Logo'
-      width='150px'
-      height='150px'
-      style={{ objectFit: 'cover' }}
+      style={{
+        height: '56px',
+        width: 'auto',
+        maxWidth: '170px',
+        objectFit: 'contain',
+        borderRadius: '10px',
+        display: 'block'
+      }}
     />
   )
 }

@@ -4,7 +4,6 @@ import { useDispatch, useSelector } from 'react-redux'
 import dayjs from 'dayjs'
 import {
   Card,
-  CardHeader,
   CardContent,
   Typography,
   Avatar,
@@ -16,51 +15,50 @@ import {
   Box,
   Grid,
   Alert,
-  Tooltip
+  Tooltip,
+  Chip,
+  alpha,
+  useTheme
 } from '@mui/material'
-import WorkIcon from '@mui/icons-material/Work'
-import PersonIcon from '@mui/icons-material/Person'
-import StarIcon from '@mui/icons-material/Star'
-import EmojiEventsIcon from '@mui/icons-material/EmojiEvents'
-import MilitaryTechIcon from '@mui/icons-material/MilitaryTech'
+import WorkRoundedIcon from '@mui/icons-material/WorkRounded'
+import PersonRoundedIcon from '@mui/icons-material/PersonRounded'
+import StarRoundedIcon from '@mui/icons-material/StarRounded'
+import EmojiEventsRoundedIcon from '@mui/icons-material/EmojiEventsRounded'
+import MilitaryTechRoundedIcon from '@mui/icons-material/MilitaryTechRounded'
 
 import { fetchWorkAnniversaries } from '@/redux/features/employees/employeesSlice'
 import type { AppDispatch, RootState } from '@/redux/store'
 import { utility } from '@/utility'
 import useRouterWithMount from '@/utility/useRouterWithMount'
-import { useSettings } from '@/@core/hooks/useSettings'
 
-const IconLegend = () => {
+const MilestoneLegend = () => {
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
+
+  const tiers = [
+    { icon: <StarRoundedIcon sx={{ fontSize: 15, color: '#A855F7' }} />, label: '1–3 Yrs' },
+    { icon: <EmojiEventsRoundedIcon sx={{ fontSize: 15, color: '#0EA5E9' }} />, label: '3–5 Yrs' },
+    { icon: <MilitaryTechRoundedIcon sx={{ fontSize: 15, color: '#F59E0B' }} />, label: '5+ Yrs' }
+  ]
+
   return (
-    <Box
-      sx={{
-        display: 'flex',
-        justifyContent: 'center',
-        gap: 4,
-        backgroundColor: 'rgba(255, 255, 255, 0.1)',
-        borderRadius: 2,
-        p: 2,
-        mb: 3
-      }}
-    >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <StarIcon sx={{ color: '#9C27B0' }} />
-        <Typography sx={{ color: 'white', fontSize: '0.875rem' }}>
-          1–3 Years
-        </Typography>
-      </Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <EmojiEventsIcon sx={{ color: '#2196F3' }} />
-        <Typography sx={{ color: 'white', fontSize: '0.875rem' }}>
-          3–5 Years
-        </Typography>
-      </Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <MilitaryTechIcon sx={{ color: '#FFD700' }} />
-        <Typography sx={{ color: 'white', fontSize: '0.875rem' }}>
-          5+ Years
-        </Typography>
-      </Box>
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+      {tiers.map(t => (
+        <Chip
+          key={t.label}
+          icon={t.icon}
+          label={t.label}
+          size='small'
+          variant='outlined'
+          sx={{
+            height: 26,
+            fontSize: '0.72rem',
+            fontWeight: 600,
+            borderColor: 'divider',
+            bgcolor: isDark ? 'rgba(255,255,255,0.03)' : '#F8FAFC'
+          }}
+        />
+      ))}
     </Box>
   )
 }
@@ -72,16 +70,18 @@ const WorkAnniversary = ({
   companyDetails: any
   loading: boolean
 }) => {
+  const theme = useTheme()
+  const isDark = theme.palette.mode === 'dark'
+
   const dispatch = useDispatch<AppDispatch>()
   const { capitalizeFirstLetter } = utility()
   const [error, setError] = useState<string | null>(null)
-
   const { navigateToProfile } = useRouterWithMount()
-  const { settings } = useSettings()
 
-  const { workAnniversaries, loadingAnniversaries, error: reduxError } =
-    useSelector((state: RootState) => state.employees)
-  console.log('workAnniversaries:', workAnniversaries)
+  const { workAnniversaries, loadingAnniversaries, error: reduxError } = useSelector(
+    (state: RootState) => state.employees
+  )
+
   useEffect(() => {
     dispatch(fetchWorkAnniversaries(30))
       .unwrap()
@@ -93,68 +93,74 @@ const WorkAnniversary = ({
 
   const calculateYearsOfService = (joiningDate: string) => {
     const start = dayjs(joiningDate).startOf('day')
-    if (!start.isValid()) return 0
-    if (start.isAfter(today, 'day')) return 0
+
+    if (!start.isValid() || start.isAfter(today, 'day')) return 0
+
     return today.diff(start, 'year')
   }
 
   const getNextAnniversaryDate = (joiningDate: string) => {
     const start = dayjs(joiningDate).startOf('day')
-    if (!start.isValid()) return null
 
-    if (start.isAfter(today, 'day')) return null
+    if (!start.isValid() || start.isAfter(today, 'day')) return null
 
     const yearsCompleted = today.diff(start, 'year')
 
     if (yearsCompleted < 1) return start.add(1, 'year')
 
     let next = start.year(today.year())
+
     if (next.isBefore(today, 'day')) next = next.add(1, 'year')
+
     return next
   }
 
   const daysUntilNextAnniversary = (joiningDate: string) => {
     const next = getNextAnniversaryDate(joiningDate)
+
     if (!next) return Number.POSITIVE_INFINITY
+
     return next.startOf('day').diff(today, 'day')
   }
 
   const getYearsCompleting = (joiningDate: string) => {
     const start = dayjs(joiningDate).startOf('day')
-    if (!start.isValid()) return 0
-    if (start.isAfter(today, 'day')) return 0
-    const yearsCompleted = today.diff(start, 'year')
-    return yearsCompleted + 1
+
+    if (!start.isValid() || start.isAfter(today, 'day')) return 0
+
+    return today.diff(start, 'year') + 1
   }
 
   const getCelebrationIcon = (years: number) => {
-    if (years >= 5) return <MilitaryTechIcon sx={{ color: '#FFD700' }} />
-    if (years >= 3) return <EmojiEventsIcon sx={{ color: '#2196F3' }} />
-    if (years >= 1) return <StarIcon sx={{ color: '#9C27B0' }} />
+    if (years >= 5) return <MilitaryTechRoundedIcon sx={{ fontSize: 18, color: '#F59E0B' }} />
+    if (years >= 3) return <EmojiEventsRoundedIcon sx={{ fontSize: 18, color: '#0EA5E9' }} />
+    if (years >= 1) return <StarRoundedIcon sx={{ fontSize: 18, color: '#A855F7' }} />
+
     return null
   }
 
   const isTodayAnniversary = (joiningDate: string) => {
     const start = dayjs(joiningDate).startOf('day')
-    if (!start.isValid()) return false
-    if (start.isAfter(today, 'day')) return false
+
+    if (!start.isValid() || start.isAfter(today, 'day')) return false
 
     const yearsCompleted = today.diff(start, 'year')
+
     return yearsCompleted >= 1 && start.format('MM-DD') === today.format('MM-DD')
   }
 
   const getTodayAnniversaryIcon = (joiningDate: string) => {
     if (!isTodayAnniversary(joiningDate)) return null
-    const years = calculateYearsOfService(joiningDate)
-    return getCelebrationIcon(years)
+
+    return getCelebrationIcon(calculateYearsOfService(joiningDate))
   }
 
   if (loadingAnniversaries) {
     return (
-      <Card elevation={5}>
-        <CardContent>
-          <Typography variant='body1' align='center'>
-            Loading...
+      <Card sx={{ borderRadius: '16px', height: '100%' }}>
+        <CardContent sx={{ py: 6, textAlign: 'center' }}>
+          <Typography variant='body2' color='text.secondary'>
+            Loading work anniversaries...
           </Typography>
         </CardContent>
       </Card>
@@ -165,215 +171,167 @@ const WorkAnniversary = ({
     return <Alert severity='error'>{error || reduxError}</Alert>
   }
 
-  // keep only valid dates (allow today joiners, but they won't be treated as anniversary today)
-  const safeAnniversaries = (workAnniversaries || []).filter(emp => {
-    if (!emp?.joining_date) return false
-    return dayjs(emp.joining_date).isValid()
-  })
+  const safeAnniversaries = (workAnniversaries || []).filter(emp => emp?.joining_date && dayjs(emp.joining_date).isValid())
+  const todayAnniversaries = safeAnniversaries.filter(emp => isTodayAnniversary(emp.joining_date))
 
-  // TODAY
-  const todayAnniversaries = safeAnniversaries.filter(emp =>
-    isTodayAnniversary(emp.joining_date)
-  )
-
-  // UPCOMING: ONLY 2
   const upcomingAnniversariesSorted = safeAnniversaries
     .filter(emp => !isTodayAnniversary(emp.joining_date))
     .filter(emp => daysUntilNextAnniversary(emp.joining_date) > 0)
-    .sort(
-      (a, b) =>
-        daysUntilNextAnniversary(a.joining_date) -
-        daysUntilNextAnniversary(b.joining_date)
-    )
+    .sort((a, b) => daysUntilNextAnniversary(a.joining_date) - daysUntilNextAnniversary(b.joining_date))
     .slice(0, 2)
 
-  // OTHER LIST: ONLY 3
   const otherWorkAnniversariesList = safeAnniversaries
     .filter(emp => !isTodayAnniversary(emp.joining_date))
-    .sort(
-      (a, b) =>
-        daysUntilNextAnniversary(a.joining_date) -
-        daysUntilNextAnniversary(b.joining_date)
-    )
+    .sort((a, b) => daysUntilNextAnniversary(a.joining_date) - daysUntilNextAnniversary(b.joining_date))
     .slice(0, 3)
 
   return (
     <Card
-      elevation={5}
       sx={{
-        margin: 'auto',
-        borderRadius: 3,
+        height: '100%',
+        borderRadius: '16px',
         overflow: 'hidden',
-        background:
-          settings.mode === 'dark'
-            ? '#333'
-            : 'linear-gradient(135deg, #1a237e 0%, #3949ab 100%)'
+        display: 'flex',
+        flexDirection: 'column'
       }}
     >
-      <Box sx={{ pt: 3, px: 2 }}>
-        <IconLegend />
-      </Box>
-
-      {todayAnniversaries.length > 0 ? (
-        <Box sx={{ textAlign: 'center', py: 3 }}>
-          <Typography
-            variant='h3'
+      {/* Header */}
+      <Box
+        sx={{
+          px: 4.5,
+          py: 3,
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 2,
+          borderBottom: '1px solid',
+          borderColor: 'divider'
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5 }}>
+          <Box
             sx={{
-              fontSize: '1.5rem',
-              color: '#64e0e2',
-              fontWeight: 800,
-              letterSpacing: 2,
-              mb: 3
+              width: 40,
+              height: 40,
+              borderRadius: '11px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: isDark
+                ? alpha('#6366F1', 0.22)
+                : 'linear-gradient(135deg, #E0E7FF 0%, #C7D2FE 100%)',
+              color: isDark ? '#A5B4FC' : '#3B2FD9',
+              flexShrink: 0
             }}
           >
-            Today's Work Anniversary Celebration
-          </Typography>
-
-          <Typography variant='h6' sx={{ color: 'white', fontWeight: 'bold' }}>
-            🌟 Your journey with{' '}
-            <span style={{ color: 'yellow', fontWeight: 'bold' }}>
-              {loading ? '...' : companyDetails?.name || 'Your Company'}
-            </span>{' '}
-            has been inspiring. Warm wishes on your work anniversary from all of
-            us! 🌟
-          </Typography>
-
-          <Grid container spacing={3} justifyContent='center'>
-            {todayAnniversaries.map((employee, index) => {
-              const yearsCompleted = calculateYearsOfService(employee.joining_date)
-
-              return (
-                <Grid item key={employee._id || index} xs={12} sm={6} md={4}>
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: 1
-                    }}
-                  >
-                    <Tooltip title='View Profile' arrow>
-                      <Avatar
-                        src={employee.image}
-                        alt={`${employee.first_name} ${employee.last_name}`}
-                        sx={{
-                          width: 80,
-                          height: 80,
-                          border: '3px solid #64e0e2',
-                          boxShadow: '0 4px 8px rgba(0, 0, 0, 0.2)',
-                          cursor: 'pointer'
-                        }}
-                        onClick={() => navigateToProfile(employee?._id)}
-                      >
-                        {!employee.image && <PersonIcon />}
-                      </Avatar>
-                    </Tooltip>
-
-
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                      <Typography
-                        variant='h6'
-                        sx={{ color: 'white', textAlign: 'center' }}
-                      >
-                        {capitalizeFirstLetter(employee.first_name)}{' '}
-                        {capitalizeFirstLetter(employee.last_name)}
-                      </Typography>
-                      {getTodayAnniversaryIcon(employee.joining_date)}
-                    </Box>
-
-                    <Typography
-                      variant='body1'
-                      sx={{ color: '#64e0e2', textAlign: 'center' }}
-                    >                      Completed {yearsCompleted}{' '}
-                      {yearsCompleted === 1 ? 'year' : 'years'}
-                    </Typography>
-                  </Box>
-                </Grid>
-              )
-            })}
-          </Grid>
+            <WorkRoundedIcon fontSize='small' />
+          </Box>
+          <Box>
+            <Typography variant='h6' fontWeight={700} sx={{ lineHeight: 1.2 }}>
+              Work Anniversaries
+            </Typography>
+            <Typography variant='caption' color='text.secondary'>
+              Celebrating team milestones
+            </Typography>
+          </Box>
         </Box>
-      ) : (
-        upcomingAnniversariesSorted.length > 0 && (
-          <Box sx={{ textAlign: 'center', py: 3 }}>
-            <Typography
-              variant='h6'
-              sx={{
-                fontSize: '1.5rem',
-                color: '#64e0e2',
-                fontWeight: 800,
-                letterSpacing: 2,
-                mb: 3
-              }}
-            >
-              Upcoming Work Anniversaries
-            </Typography>
 
-            <Typography
-              variant='h6'
+        <MilestoneLegend />
+      </Box>
+
+      <CardContent sx={{ px: 4.5, pt: 4, pb: 4, flex: 1, display: 'flex', flexDirection: 'column', gap: 3.5 }}>
+        {/* Today or Upcoming Spotlight */}
+        {todayAnniversaries.length > 0 ? (
+          <Box
+            sx={{
+              px: 4,
+              py: 4.25,
+              borderRadius: '14px',
+              textAlign: 'center',
+              position: 'relative',
+              overflow: 'hidden',
+              background: isDark
+                ? 'linear-gradient(135deg, #171547 0%, #1E293B 55%, #0C4A6E 100%)'
+                : 'linear-gradient(135deg, #1E1B4B 0%, #3730A3 55%, #0284C7 100%)',
+              border: '1px solid rgba(255, 255, 255, 0.14)',
+              boxShadow: isDark
+                ? '0 8px 24px rgba(0, 0, 0, 0.35)'
+                : '0 8px 22px rgba(2, 132, 199, 0.22)',
+              color: '#FFFFFF'
+            }}
+          >
+            <Box
               sx={{
-                color: 'rgb(255, 246, 218)',
-                fontWeight: 'bold',
-                mt: 3,
-                mb: 3,
-                textAlign: 'center',
-                lineHeight: 1.5
+                position: 'absolute',
+                top: -36,
+                right: -36,
+                width: 120,
+                height: 120,
+                borderRadius: '50%',
+                bgcolor: 'rgba(255,255,255,0.08)',
+                pointerEvents: 'none'
               }}
-            >
-              🌟 A milestone is approaching as we prepare to celebrate a work
-              anniversary at{' '}
-              <span style={{ color: 'yellow', fontWeight: 'bold' }}>
+            />
+            <Chip
+              label="Today's Work Anniversary Celebration"
+              size='small'
+              sx={{
+                mb: 2,
+                bgcolor: 'rgba(255,255,255,0.16)',
+                color: '#FFFFFF',
+                fontWeight: 700,
+                border: '1px solid rgba(255,255,255,0.22)'
+              }}
+            />
+            <Typography variant='body2' sx={{ color: 'rgba(255,255,255,0.9)', mb: 3 }}>
+              Your journey with{' '}
+              <Box component='span' sx={{ color: '#FDE68A', fontWeight: 700 }}>
                 {loading ? '...' : companyDetails?.name || 'Your Company'}
-              </span>
-              . 🌟
+              </Box>{' '}
+              has been inspiring!
             </Typography>
 
-            <Grid container spacing={3} justifyContent='center'>
-              {upcomingAnniversariesSorted.map((employee, index) => {
-                const yearsCompleting = getYearsCompleting(employee.joining_date)
-                const anniversaryDate = getNextAnniversaryDate(employee.joining_date)
+            <Grid container spacing={2} justifyContent='center'>
+              {todayAnniversaries.map((employee, index) => {
+                const yearsCompleted = calculateYearsOfService(employee.joining_date)
+
+                const spotInitials =
+                  `${(employee.first_name?.[0] || '').toUpperCase()}${(employee.last_name?.[0] || '').toUpperCase()}` || ''
 
                 return (
                   <Grid item key={employee._id || index} xs={12} sm={6} md={4}>
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: 1
-                      }}
-                    >
+                    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
                       <Tooltip title='View Profile' arrow>
                         <Avatar
                           src={employee.image}
                           alt={`${employee.first_name} ${employee.last_name}`}
+                          onClick={() => navigateToProfile(employee?._id)}
                           sx={{
-                            width: 80,
-                            height: 80,
-                            border: '3px solid #64e0e2',
-                            boxShadow: '0 4px 8px rgba(0, 0, 0, 0.2)',
+                            width: 72,
+                            height: 72,
+                            border: '3px solid #7DD3FC',
+                            boxShadow: '0 8px 22px rgba(0, 0, 0, 0.28)',
+                            background: employee.image
+                              ? undefined
+                              : 'linear-gradient(135deg, #6366F1 0%, #0EA5E9 100%)',
+                            color: '#FFFFFF',
+                            fontWeight: 800,
+                            fontSize: '1.15rem',
                             cursor: 'pointer'
                           }}
-                          onClick={() => navigateToProfile(employee?._id)}
                         >
-                          {!employee.image && <PersonIcon />}
+                          {!employee.image && (spotInitials || <PersonRoundedIcon />)}
                         </Avatar>
                       </Tooltip>
-
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                        <Typography variant='h6' sx={{ color: 'white' }}>
-                          {capitalizeFirstLetter(employee.first_name)}{' '}
-                          {capitalizeFirstLetter(employee.last_name)}
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                        <Typography variant='subtitle2' sx={{ color: '#FFFFFF', fontWeight: 700 }}>
+                          {capitalizeFirstLetter(employee.first_name)} {capitalizeFirstLetter(employee.last_name)}
                         </Typography>
-                        {getCelebrationIcon(yearsCompleting)}
+                        {getTodayAnniversaryIcon(employee.joining_date)}
                       </Box>
-
-                      <Typography variant='body1' sx={{ color: '#64e0e2' }}>
-                        {(anniversaryDate
-                          ? anniversaryDate.format('D MMM')
-                          : '—')}{' '}
-                        • Completing {yearsCompleting}{' '}
-                        {yearsCompleting === 1 ? 'year' : 'years'}
+                      <Typography variant='caption' sx={{ color: '#BAE6FD', fontWeight: 600 }}>
+                        Completed {yearsCompleted} {yearsCompleted === 1 ? 'year' : 'years'}
                       </Typography>
                     </Box>
                   </Grid>
@@ -381,132 +339,232 @@ const WorkAnniversary = ({
               })}
             </Grid>
           </Box>
-        )
-      )}
-
-      {/* ============ OTHER WORK ANNIVERSARIES LIST ============ */}
-      <Card
-        sx={{
-          borderRadius: '20px',
-          overflow: 'hidden',
-          boxShadow: 3,
-          backgroundColor: settings.mode === 'dark' ? '#333' : 'white',
-          border: settings.mode === 'dark' ? '1px solid #444' : '1px solid #ddd'
-        }}
-      >
-        <CardHeader
-          title={
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <WorkIcon color='primary' />
-              <Typography
-                variant='h6'
+        ) : (
+          upcomingAnniversariesSorted.length > 0 && (
+            <Box
+              sx={{
+                px: 4,
+                py: 4.25,
+                borderRadius: '14px',
+                textAlign: 'center',
+                position: 'relative',
+                overflow: 'hidden',
+                background: isDark
+                  ? 'linear-gradient(135deg, #171547 0%, #1E293B 55%, #0C4A6E 100%)'
+                  : 'linear-gradient(135deg, #1E1B4B 0%, #3730A3 55%, #0284C7 100%)',
+                border: '1px solid rgba(255, 255, 255, 0.14)',
+                boxShadow: isDark
+                  ? '0 8px 24px rgba(0, 0, 0, 0.35)'
+                  : '0 8px 22px rgba(2, 132, 199, 0.22)',
+                color: '#FFFFFF'
+              }}
+            >
+              <Box
                 sx={{
-                  color: settings.mode === 'dark' ? 'white' : '#333',
-                  fontWeight: 'bold'
+                  position: 'absolute',
+                  top: -36,
+                  right: -36,
+                  width: 120,
+                  height: 120,
+                  borderRadius: '50%',
+                  bgcolor: 'rgba(255,255,255,0.08)',
+                  pointerEvents: 'none'
                 }}
-              >
-                Other Work Anniversaries
+              />
+              <Chip
+                label='Upcoming Milestone Spotlight'
+                size='small'
+                sx={{
+                  mb: 2,
+                  bgcolor: 'rgba(255,255,255,0.16)',
+                  color: '#FFFFFF',
+                  fontWeight: 700,
+                  border: '1px solid rgba(255,255,255,0.22)'
+                }}
+              />
+              <Typography variant='body2' sx={{ color: 'rgba(255,255,255,0.9)', mb: 3 }}>
+                Approaching work anniversaries at{' '}
+                <Box component='span' sx={{ color: '#FDE68A', fontWeight: 700 }}>
+                  {loading ? '...' : companyDetails?.name || 'Your Company'}
+                </Box>
               </Typography>
-            </Box>
-          }
-          sx={{
-            backgroundColor: settings.mode === 'dark' ? '#333' : 'white',
-            borderBottom: '1px solid #ddd',
-            py: 2
-          }}
-        />
 
-        <CardContent sx={{ p: 0 }}>
-          <List disablePadding>
-            {otherWorkAnniversariesList.map((employee, index) => {
-              const joiningDate = dayjs(employee.joining_date).startOf('day')
-              const yearsCompleting = getYearsCompleting(employee.joining_date)
+              <Grid container spacing={2} justifyContent='center'>
+                {upcomingAnniversariesSorted.map((employee, index) => {
+                  const yearsCompleting = getYearsCompleting(employee.joining_date)
+                  const anniversaryDate = getNextAnniversaryDate(employee.joining_date)
 
-              return (
-                <React.Fragment key={employee._id || index}>
-                  {index > 0 && <Divider variant='inset' component='li' />}
+                  const spotInitials =
+                    `${(employee.first_name?.[0] || '').toUpperCase()}${(employee.last_name?.[0] || '').toUpperCase()}` || ''
 
-                  <ListItem
-                    alignItems='center'
-                    sx={{
-                      py: 1.5,
-                      px: 2,
-                      '&:hover': {
-                        backgroundColor:
-                          settings.mode === 'dark' ? '#444' : '#f9f9f9',
-                        transition: 'background-color 0.3s ease'
-                      }
-                    }}
-                  >
-                    <ListItemAvatar>
-                      <Tooltip title='View Profile' arrow>
-                        <Avatar
-                          src={employee.image}
-                          alt={`${employee.first_name} ${employee.last_name}`}
-                          sx={{
-                            width: 56,
-                            height: 56,
-                            border: '3px solid #ddd',
-                            transition: 'transform 0.3s ease',
-                            cursor: 'pointer',
-                            '&:hover': { transform: 'scale(1.1)' }
-                          }}
-                          onClick={() => navigateToProfile(employee?._id)}
-                        >
-                          {!employee.image && <PersonIcon />}
-                        </Avatar>
-                      </Tooltip>
-                    </ListItemAvatar>
-
-                    <ListItemText
-                      primary={
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                          <Typography
+                  return (
+                    <Grid item key={employee._id || index} xs={12} sm={6}>
+                      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
+                        <Tooltip title='View Profile' arrow>
+                          <Avatar
+                            src={employee.image}
+                            alt={`${employee.first_name} ${employee.last_name}`}
+                            onClick={() => navigateToProfile(employee?._id)}
                             sx={{
-                              color: settings.mode === 'dark' ? 'white' : '#333',
-                              fontWeight: 'bold'
+                              width: 72,
+                              height: 72,
+                              border: '3px solid #7DD3FC',
+                              boxShadow: '0 8px 22px rgba(0, 0, 0, 0.28)',
+                              background: employee.image
+                                ? undefined
+                                : 'linear-gradient(135deg, #6366F1 0%, #0EA5E9 100%)',
+                              color: '#FFFFFF',
+                              fontWeight: 800,
+                              fontSize: '1.15rem',
+                              cursor: 'pointer'
                             }}
-                            variant='subtitle1'
                           >
-                            {capitalizeFirstLetter(employee.first_name)}{' '}
-                            {capitalizeFirstLetter(employee.last_name)}
+                            {!employee.image && (spotInitials || <PersonRoundedIcon />)}
+                          </Avatar>
+                        </Tooltip>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                          <Typography variant='subtitle2' sx={{ color: '#FFFFFF', fontWeight: 700 }}>
+                            {capitalizeFirstLetter(employee.first_name)} {capitalizeFirstLetter(employee.last_name)}
                           </Typography>
-
                           {getCelebrationIcon(yearsCompleting)}
                         </Box>
-                      }
-                      secondary={
-                        <Box>
-                          <Typography
-                            component='span'
-                            variant='body2'
+                        <Typography variant='caption' sx={{ color: '#BAE6FD', fontWeight: 600 }}>
+                          {anniversaryDate ? anniversaryDate.format('D MMM') : '—'} • Completing {yearsCompleting}{' '}
+                          {yearsCompleting === 1 ? 'year' : 'years'}
+                        </Typography>
+                      </Box>
+                    </Grid>
+                  )
+                })}
+              </Grid>
+            </Box>
+          )
+        )}
+
+        {/* Other Work Anniversaries List */}
+        <Box
+          sx={{
+            flex: 1,
+            borderRadius: '14px',
+            border: '1px solid',
+            borderColor: 'divider',
+            overflow: 'hidden',
+            bgcolor: 'background.paper'
+          }}
+        >
+          <Box
+            sx={{
+              px: 3.5,
+              py: 2,
+              borderBottom: '1px solid',
+              borderColor: 'divider',
+              bgcolor: isDark ? 'rgba(255,255,255,0.03)' : '#F8FAFC'
+            }}
+          >
+            <Typography
+              variant='caption'
+              fontWeight={700}
+              color='text.secondary'
+              sx={{ textTransform: 'uppercase', letterSpacing: '0.06em' }}
+            >
+              Other Work Anniversaries
+            </Typography>
+          </Box>
+
+          {otherWorkAnniversariesList.length === 0 ? (
+            <Box sx={{ py: 5, textAlign: 'center' }}>
+              <Typography variant='body2' color='text.secondary'>
+                No upcoming work anniversaries
+              </Typography>
+            </Box>
+          ) : (
+            <List disablePadding>
+              {otherWorkAnniversariesList.map((employee, index) => {
+                const joiningDate = dayjs(employee.joining_date).startOf('day')
+                const yearsCompleting = getYearsCompleting(employee.joining_date)
+                const daysLeft = daysUntilNextAnniversary(employee.joining_date)
+
+                const rowInitials =
+                  `${(employee.first_name?.[0] || '').toUpperCase()}${(employee.last_name?.[0] || '').toUpperCase()}` || ''
+
+                const countdownText =
+                  daysLeft === 0 ? 'Today' : daysLeft === 1 ? 'Tomorrow' : Number.isFinite(daysLeft) ? `In ${daysLeft}d` : ''
+
+                return (
+                  <React.Fragment key={employee._id || index}>
+                    {index > 0 && <Divider />}
+                    <ListItem
+                      sx={{
+                        py: 2.25,
+                        px: 3.5,
+                        transition: 'background-color 0.2s ease',
+                        '&:hover': { bgcolor: isDark ? alpha('#38BDF8', 0.06) : '#F0F9FF' }
+                      }}
+                    >
+                      <ListItemAvatar sx={{ minWidth: 56 }}>
+                        <Tooltip title='View Profile' arrow>
+                          <Avatar
+                            src={employee.image}
+                            alt={`${employee.first_name} ${employee.last_name}`}
+                            onClick={() => navigateToProfile(employee?._id)}
                             sx={{
-                              color: settings.mode === 'dark' ? '#fff' : '#666',
-                              display: 'block'
+                              width: 44,
+                              height: 44,
+                              cursor: 'pointer',
+                              border: `2px solid ${alpha('#0EA5E9', 0.35)}`,
+                              background: employee.image
+                                ? undefined
+                                : 'linear-gradient(135deg, #6366F1 0%, #0EA5E9 100%)',
+                              color: '#FFFFFF',
+                              fontWeight: 700,
+                              fontSize: '0.82rem'
                             }}
                           >
-                            {joiningDate.format('D MMM YYYY')}
-                            • Completing {yearsCompleting}{' '}
-                            {yearsCompleting === 1 ? 'year' : 'years'}
-                          </Typography>
+                            {!employee.image && (rowInitials || <PersonRoundedIcon fontSize='small' />)}
+                          </Avatar>
+                        </Tooltip>
+                      </ListItemAvatar>
 
-                          <Typography
-                            component='span'
-                            variant='body2'
-                            sx={{ color: '#2196F3' }}
-                          >
-                            {employee.designation}
+                      <ListItemText
+                        primary={
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                            <Typography variant='subtitle2' fontWeight={700} color='text.primary'>
+                              {capitalizeFirstLetter(employee.first_name)} {capitalizeFirstLetter(employee.last_name)}
+                            </Typography>
+                            {getCelebrationIcon(yearsCompleting)}
+                          </Box>
+                        }
+                        secondary={
+                          <Typography variant='caption' color='text.secondary' display='block'>
+                            {joiningDate.format('D MMM YYYY')} • Completing {yearsCompleting}{' '}
+                            {yearsCompleting === 1 ? 'year' : 'years'} · {employee.designation}
                           </Typography>
-                        </Box>
-                      }
-                    />
-                  </ListItem>
-                </React.Fragment>
-              )
-            })}
-          </List>
-        </CardContent>
-      </Card>
+                        }
+                      />
+
+                      {countdownText && (
+                        <Chip
+                          label={countdownText}
+                          size='small'
+                          sx={{
+                            fontWeight: 700,
+                            fontSize: '0.68rem',
+                            flexShrink: 0,
+                            bgcolor: isDark ? alpha('#38BDF8', 0.18) : '#E0F2FE',
+                            color: isDark ? '#7DD3FC' : '#0369A1',
+                            border: '1px solid',
+                            borderColor: isDark ? alpha('#38BDF8', 0.25) : alpha('#0EA5E9', 0.2)
+                          }}
+                        />
+                      )}
+                    </ListItem>
+                  </React.Fragment>
+                )
+              })}
+            </List>
+          )}
+        </Box>
+      </CardContent>
     </Card>
   )
 }

@@ -16,6 +16,7 @@ import Typography from '@mui/material/Typography'
 import Divider from '@mui/material/Divider'
 import MenuItem from '@mui/material/MenuItem'
 import Button from '@mui/material/Button'
+import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined'
 
 import { utility } from '@/utility'
 import useRouterWithMount from '@/utility/useRouterWithMount'
@@ -169,9 +170,25 @@ const UserDropdown = () => {
                     </div>
                   </div>
                   <Divider className='mlb-1' />
-                  <MenuItem className='gap-3' onClick={() => navigateToProfile(userData._id)}>
+                  <MenuItem
+                    className='gap-3'
+                    onClick={() => {
+                      setOpen(false)
+                      navigateToProfile(userData._id)
+                    }}
+                  >
                     <i className='ri-user-3-line' />
                     <Typography color='text.primary'>My Profile</Typography>
+                  </MenuItem>
+                  <MenuItem
+                    className='gap-3'
+                    onClick={() => {
+                      setOpen(false)
+                      router.push('/id-card')
+                    }}
+                  >
+                    <BadgeOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
+                    <Typography color='text.primary'>ID Card</Typography>
                   </MenuItem>
                   {Number(userData.role_priority) <= 1 && (
                     <Link href={'/account-settings'}>

@@ -24,7 +24,6 @@ import SupportAgentIcon from '@mui/icons-material/SupportAgent'
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth'
 import RequestQuoteIcon from '@mui/icons-material/RequestQuote'
 import CelebrationIcon from '@mui/icons-material/Celebration'
-import BadgeIcon from '@mui/icons-material/Badge'
 
 import InventoryIcon from '@mui/icons-material/Inventory';
 import CalculateIcon from '@mui/icons-material/Calculate';
@@ -56,13 +55,11 @@ const VerticalMenu = ({ scrollMenu }: { scrollMenu: (container: any, isPerfectSc
   const ScrollWrapper = isBreakpointReached ? 'div' : PerfectScrollbar
 
   const [userRole, setUserRole] = useState<string | null>(null)
-  const [userId, setUserId] = useState<string | null>(null)
 
   useEffect(() => {
     const user = JSON.parse(localStorage.getItem('user') || '{}')
 
     setUserRole(user.role || null)
-    setUserId(user.id || null)
   }, [])
 
   return (
@@ -100,15 +97,6 @@ const VerticalMenu = ({ scrollMenu }: { scrollMenu: (container: any, isPerfectSc
             <MenuItem href={`/employees`} icon={<i className='ri-user-3-line' />}>
               Employees
             </MenuItem>
-      
-            <MenuItem href={`/profile/${userId}`} icon={<i className='ri-user-3-line' />}>
-              My Profile
-            </MenuItem>
-
-            <MenuItem href={`/id-card`} icon={<BadgeIcon />}>
-              ID Card
-            </MenuItem>
-
 
           <MenuItem href={`/visitors`} icon={<i className='ri-user-3-line' />}>
             Visitors
