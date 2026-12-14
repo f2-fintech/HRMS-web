@@ -2522,7 +2522,7 @@ const PunchInOut: React.FC<PunchInOutProps & { isMinimalView?: boolean }> = ({
                                 disabled={punchState.isPunchInDisabled || disablePunch || isPunchDisabledDueToMobile}
                                 className={`py-2.5 px-4 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1.5 border ${punchState.isPunchInDisabled || disablePunch || isPunchDisabledDueToMobile
                                     ? 'bg-white/15 text-white/55 border-white/15 cursor-not-allowed'
-                                    : 'bg-white hover:bg-slate-100 text-[#272178] border-white shadow-md cursor-pointer'
+                                    : 'bg-green-500 hover:bg-green-600 text-white border-green-400 shadow-md cursor-pointer'
                                     }`}
                                 title={isPunchDisabledDueToMobile ? 'Mobile devices not allowed. Use Desktop/Laptop.' : ''}
                             >
