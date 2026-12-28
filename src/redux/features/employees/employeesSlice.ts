@@ -9,17 +9,28 @@ interface Employee {
   first_name: string
   last_name: string
   email: string
+  work_email?: string
   contact: string
   role_priority: string
   dob: string
   gender: string
   designation: string
+  designation_id?: any
   password: string
   joining_date: string
   leaving_date: string
   status: string
   company_id: string
   image?: string
+  code?: string
+  location?: string
+  deleted_at?: string
+  createdAt?: string
+  updatedAt?: string
+  last_working_date?: string | null
+  effective_leaving_date?: string | null
+  leaving_date_source?: 'manual' | 'last_worked' | 'none'
+  employee_data?: any
 }
 
 interface EmployeesState {
@@ -247,6 +258,21 @@ const employeesSlice = createSlice({
       if (index !== -1) {
         state.employees.splice(index, 1)
       }
+    },
+    updateDeletedEmployeeLeavingDate(state, action: PayloadAction<{ id: string; leaving_date: string }>) {
+      const { id, leaving_date } = action.payload
+      const record = state.deletedEmployees.find(
+        emp => emp._id === id || emp.employee_data?._id === id
+      )
+
+      if (record) {
+        record.leaving_date = leaving_date
+        record.effective_leaving_date = leaving_date
+        record.leaving_date_source = 'manual'
+        if (record.employee_data) {
+          record.employee_data.leaving_date = leaving_date
+        }
+      }
     }
 
   },
@@ -312,5 +338,11 @@ const employeesSlice = createSlice({
   }
 })
 
-export const { resetEmployees, updateEmployee, addOrUpdateEmployee, deleteEmployee } = employeesSlice.actions
+export const {
+  resetEmployees,
+  updateEmployee,
+  addOrUpdateEmployee,
+  deleteEmployee,
+  updateDeletedEmployeeLeavingDate
+} = employeesSlice.actions
 export default employeesSlice.reducer

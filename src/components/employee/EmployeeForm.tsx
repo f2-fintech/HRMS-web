@@ -117,6 +117,14 @@ const EmployeeForm = ({ handleClose, employee, employees, fetchEmployees, page }
         const designationObj = selected.designation_id;
         const deptId = designationObj?.department_id?._id || selected.department_id || '';
 
+        const formatDateForInput = (val?: string) => {
+          if (!val) return ''
+          const str = String(val)
+          if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10)
+          const parsed = new Date(str)
+          return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10)
+        }
+
         setFormData({
           first_name: selected.first_name || '',
           last_name: selected.last_name || '',
@@ -127,15 +135,15 @@ const EmployeeForm = ({ handleClose, employee, employees, fetchEmployees, page }
           relation_name: selected.relation_name || '',
           relation: selected.relation || '',
           role_priority: selected.role_priority || '',
-          dob: selected.dob || '',
+          dob: formatDateForInput(selected.dob),
           gender: selected.gender || '',
           designation: designationObj?.title || selected.designation || '',
           designation_id: designationObj?._id || '',
           salary: selected.salary || '',
           password: '',
           confirm_password: '',
-          joining_date: selected.joining_date || '',
-          leaving_date: selected.leaving_date || '',
+          joining_date: formatDateForInput(selected.joining_date),
+          leaving_date: formatDateForInput(selected.leaving_date),
           status: selected.status || 'active',
           image: selected.image || '',
           code: selected.code || '',
@@ -367,6 +375,16 @@ const EmployeeForm = ({ handleClose, employee, employees, fetchEmployees, page }
 
     if (formData.contact && plainContact.length !== 10) {
       newErrors.contact = 'Please enter a valid 10-digit mobile number'
+    }
+
+    if (formData.joining_date && formData.leaving_date) {
+      const doj = new Date(formData.joining_date)
+      const dol = new Date(formData.leaving_date)
+      doj.setHours(0, 0, 0, 0)
+      dol.setHours(0, 0, 0, 0)
+      if (!Number.isNaN(doj.getTime()) && !Number.isNaN(dol.getTime()) && dol < doj) {
+        newErrors.leaving_date = 'Leaving date cannot be earlier than joining date'
+      }
     }
 
     setErrors(newErrors)
@@ -1051,6 +1069,8 @@ const EmployeeForm = ({ handleClose, employee, employees, fetchEmployees, page }
               name='leaving_date'
               value={formData.leaving_date}
               onChange={handleChange}
+              error={!!errors.leaving_date}
+              helperText={errors.leaving_date}
               InputLabelProps={{ shrink: true }}
               InputProps={{
                 startAdornment: (
