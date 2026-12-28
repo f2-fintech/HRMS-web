@@ -5,9 +5,10 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 
 import { useSelector, useDispatch } from 'react-redux'
-import { Box, Grid, Typography, TextField, Button, Dialog, DialogContent, Autocomplete } from '@mui/material'
+import { Avatar, Box, Grid, Typography, TextField, Button, Dialog, DialogTitle, DialogContent, DialogActions, Autocomplete, alpha } from '@mui/material'
 import FormControl from '@mui/material/FormControl'
 import AddIcon from '@mui/icons-material/Add'
+import EventBusyIcon from '@mui/icons-material/EventBusy'
 
 import { toast, ToastContainer } from 'react-toastify'
 
@@ -43,6 +44,9 @@ export default function EmployeeGrid() {
   const [allEmployeesForFilter, setAllEmployeesForFilter] = useState<any[]>([])
   const [filterLoading, setFilterLoading] = useState(false)
   const [currentUserId, setCurrentUserId] = useState('')
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
+  const [deleteLeavingDate, setDeleteLeavingDate] = useState<string>(() => new Date().toISOString().slice(0, 10))
+  const [deleting, setDeleting] = useState(false)
 
   const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
   const router = useRouter()
@@ -117,13 +121,56 @@ export default function EmployeeGrid() {
     setShowForm(false)
   }
 
-  const handleDelete = async id => {
-    const confirmDelete = confirm('Are you sure you want to delete this employee?')
+  const handleDelete = (id: string) => {
+    setDeleteTargetId(id)
+    setDeleteLeavingDate(new Date().toISOString().slice(0, 10))
+  }
 
-    if (!confirmDelete) return
+  const handleCloseDeleteDialog = () => {
+    if (deleting) return
+    setDeleteTargetId(null)
+  }
 
+  const confirmDeleteEmployee = async () => {
+    if (!deleteTargetId) return
+
+    const targetEmp =
+      employees.find((emp: any) => emp._id === deleteTargetId) ||
+      allEmployeesForFilter.find((emp: any) => emp._id === deleteTargetId)
+
+    if (deleteLeavingDate && targetEmp?.joining_date) {
+      const doj = new Date(targetEmp.joining_date)
+      const dol = new Date(deleteLeavingDate)
+      doj.setHours(0, 0, 0, 0)
+      dol.setHours(0, 0, 0, 0)
+      if (!Number.isNaN(doj.getTime()) && !Number.isNaN(dol.getTime()) && dol < doj) {
+        toast.error('Date of leaving cannot be earlier than joining date.')
+        return
+      }
+    }
+
+    setDeleting(true)
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/employees/delete/${id}`, {
+      if (deleteLeavingDate) {
+        const companyId = JSON.parse(localStorage.getItem('user') || '{}')?.company_id || ''
+        const formData = new FormData()
+        formData.append('leaving_date', deleteLeavingDate)
+
+        const updateRes = await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/employees/update/${deleteTargetId}`, {
+          method: 'PUT',
+          headers: token ? { Authorization: `Bearer ${token} ${companyId}` } : undefined,
+          body: formData
+        })
+
+        if (!updateRes.ok) {
+          const updateErr = await updateRes.json().catch(() => ({}))
+          toast.error(updateErr?.error || updateErr?.message || 'Failed to save leaving date.')
+          setDeleting(false)
+          return
+        }
+      }
+
+      const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/employees/delete/${deleteTargetId}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -132,8 +179,9 @@ export default function EmployeeGrid() {
       })
 
       if (response.ok) {
-        dispatch(deleteEmployee(id))
-        toast.success('Employee deleted successfully.')
+        dispatch(deleteEmployee(deleteTargetId))
+        toast.success('Employee moved to Ex-Employees successfully.')
+        setDeleteTargetId(null)
       } else {
         const errorResult = await response.json()
 
@@ -142,6 +190,8 @@ export default function EmployeeGrid() {
     } catch (error) {
       console.error('Error:', error)
       toast.error('Error deleting employee. Please try again.')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -541,6 +591,129 @@ export default function EmployeeGrid() {
               page={page}
             />
           </DialogContent>
+        </Dialog>
+
+        <Dialog
+          open={Boolean(deleteTargetId)}
+          onClose={handleCloseDeleteDialog}
+          fullWidth
+          maxWidth='xs'
+          PaperProps={{ sx: { borderRadius: 3, overflow: 'hidden' } }}
+        >
+          {(() => {
+            const targetEmp =
+              employees.find((emp: any) => emp._id === deleteTargetId) ||
+              allEmployeesForFilter.find((emp: any) => emp._id === deleteTargetId)
+            const targetName = targetEmp
+              ? `${capitalizeWords(targetEmp.first_name)} ${capitalizeWords(targetEmp.last_name)}`.trim()
+              : ''
+            const targetDesignation = targetEmp?.designation_id?.title || targetEmp?.designation || ''
+            const minDate = targetEmp?.joining_date ? String(targetEmp.joining_date).slice(0, 10) : undefined
+            const isDateBeforeJoining = Boolean(
+              deleteLeavingDate &&
+                minDate &&
+                /^\d{4}-\d{2}-\d{2}$/.test(minDate) &&
+                deleteLeavingDate < minDate
+            )
+
+            return (
+              <>
+                <DialogTitle sx={{ pb: 1, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                  <Box
+                    sx={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: 2,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      bgcolor: theme => alpha(theme.palette.error.main, 0.12),
+                      color: 'error.main',
+                      flexShrink: 0
+                    }}
+                  >
+                    <EventBusyIcon fontSize='small' />
+                  </Box>
+                  <Box>
+                    <Typography variant='h6' fontWeight={700} sx={{ lineHeight: 1.2 }}>
+                      Move to Ex-Employees
+                    </Typography>
+                    <Typography variant='caption' color='text.secondary'>
+                      Set the Date of Leaving before archiving
+                    </Typography>
+                  </Box>
+                </DialogTitle>
+                <DialogContent sx={{ pt: 1.5 }}>
+                  {targetEmp && (
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 1.5,
+                        p: 1.5,
+                        mb: 2,
+                        borderRadius: 2,
+                        border: '1px solid',
+                        borderColor: 'divider',
+                        bgcolor: theme => alpha(theme.palette.text.primary, 0.03)
+                      }}
+                    >
+                      <Avatar src={targetEmp.image} alt={targetName} sx={{ width: 42, height: 42 }} />
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography variant='subtitle2' fontWeight={700} noWrap>
+                          {targetName || 'Selected Employee'}
+                        </Typography>
+                        <Typography variant='caption' color='text.secondary' noWrap display='block'>
+                          {targetDesignation || 'Employee'}
+                          {minDate ? ` • DOJ: ${minDate}` : ''}
+                        </Typography>
+                      </Box>
+                    </Box>
+                  )}
+                  <Typography variant='body2' color='text.secondary' sx={{ mb: 2 }}>
+                    This employee will be removed from the active list and archived under Ex-Employees.
+                  </Typography>
+                  <TextField
+                    fullWidth
+                    size='small'
+                    label='Date of Leaving'
+                    type='date'
+                    value={deleteLeavingDate}
+                    onChange={e => setDeleteLeavingDate(e.target.value)}
+                    error={isDateBeforeJoining}
+                    helperText={
+                      isDateBeforeJoining
+                        ? 'Date of leaving cannot be earlier than joining date.'
+                        : minDate
+                          ? `Must be on or after ${minDate}`
+                          : undefined
+                    }
+                    inputProps={minDate ? { min: minDate } : undefined}
+                    InputLabelProps={{ shrink: true }}
+                  />
+                </DialogContent>
+                <DialogActions sx={{ px: 3, py: 2, borderTop: '1px solid', borderColor: 'divider', gap: 1 }}>
+                  <Button
+                    onClick={handleCloseDeleteDialog}
+                    disabled={deleting}
+                    color='inherit'
+                    sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    onClick={confirmDeleteEmployee}
+                    disabled={deleting || isDateBeforeJoining}
+                    variant='contained'
+                    color='error'
+                    sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600, px: 2.5 }}
+                  >
+                    {deleting ? 'Moving...' : 'Move to Ex-Employees'}
+                  </Button>
+                </DialogActions>
+              </>
+            )
+          })()}
         </Dialog>
 
         <Box display='flex' justifyContent='space-between' alignItems='center' mb={2}>

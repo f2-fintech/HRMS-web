@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useRouter } from 'next/navigation';
 import {
@@ -12,9 +12,17 @@ import {
     Dialog,
     DialogContent,
     Autocomplete,
+    Chip,
+    IconButton,
+    InputAdornment,
+    Paper,
+    alpha,
+    useTheme,
 } from '@mui/material';
 import FormControl from '@mui/material/FormControl';
-import AddIcon from '@mui/icons-material/Add';
+import SearchIcon from '@mui/icons-material/Search';
+import CloseIcon from '@mui/icons-material/Close';
+import PersonOffIcon from '@mui/icons-material/PersonOff';
 import {
     fetchEmployees,
     resetEmployees,
@@ -24,7 +32,9 @@ import { fetchDesignations } from '@/redux/features/designation/designationSlice
 import Loader from '../components/loader/loader';
 import EmployeeForm from '@/components/employee/EmployeeForm';
 import EmployeeCard from '@/components/employee/EmployeeCard';
+import ExEmployeeDetailsModal from '@/components/employee/ExEmployeeDetailsModal';
 import { utility } from '@/utility';
+import { getLeavingDateSource, resolveExEmployeeLeavingDate } from '@/utility/exEmployeeDate';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { RootState } from '@/redux/store';
@@ -42,14 +52,44 @@ export default function DeletedEmployeeGrid() {
     const [showForm, setShowForm] = useState(false);
     const [userRole, setUserRole] = useState('');
     const [selectedEmployee, setSelectedEmployee] = useState(null);
+    const [selectedExEmployee, setSelectedExEmployee] = useState<any>(null);
     const [searchName, setSearchName] = useState('');
     const [selectedDesignation, setSelectedDesignation] = useState('');
     const [page, setPage] = useState(1);
 
     const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
     const router = useRouter();
+    const theme = useTheme();
+    const isDark = theme.palette.mode === 'dark';
+    const hasFilters = Boolean(searchName.trim() || selectedDesignation);
+
+    const sortedDeletedEmployees = useMemo(() => {
+        const getSortTime = (record: any) => {
+            const raw = resolveExEmployeeLeavingDate(record);
+            const ts = raw ? new Date(raw).getTime() : NaN;
+
+            return Number.isNaN(ts) ? NaN : ts;
+        };
+
+        return [...deletedEmployees].sort((a: any, b: any) => {
+            const ta = getSortTime(a);
+            const tb = getSortTime(b);
+            const aHas = !Number.isNaN(ta);
+            const bHas = !Number.isNaN(tb);
+
+            if (aHas && bHas && ta !== tb) return tb - ta;
+            if (aHas !== bHas) return aHas ? -1 : 1;
+
+            const ca = a?.createdAt ? new Date(a.createdAt).getTime() : 0;
+            const cb = b?.createdAt ? new Date(b.createdAt).getTime() : 0;
+            if (ca !== cb) return cb - ca;
+
+            return String(b?._id || '').localeCompare(String(a?._id || ''));
+        });
+    }, [deletedEmployees]);
 
     const capitalizeWords = (name: string) => {
+        if (!name) return '';
         return name
             .split(' ')
             .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
@@ -107,7 +147,7 @@ export default function DeletedEmployeeGrid() {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: 'Bearer',
+                    Authorization: `Bearer ${token}`,
                 },
             });
 
@@ -179,6 +219,13 @@ export default function DeletedEmployeeGrid() {
         <>
             <ToastContainer position="top-center" autoClose={3000} />
             <Box sx={{ flexGrow: 1, padding: 2 }}>
+                <ExEmployeeDetailsModal
+                    open={Boolean(selectedExEmployee)}
+                    onClose={() => setSelectedExEmployee(null)}
+                    record={selectedExEmployee}
+                    onRestore={handleDelete}
+                    userRole={userRole}
+                />
                 <Dialog open={showForm} onClose={handleClose} fullWidth maxWidth="md">
                     <DialogContent>
                         <EmployeeForm
@@ -188,42 +235,176 @@ export default function DeletedEmployeeGrid() {
                         />
                     </DialogContent>
                 </Dialog>
-                <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
+                {/* Page Header */}
+                <Box
+                    display="flex"
+                    justifyContent="space-between"
+                    alignItems={{ xs: 'flex-start', sm: 'center' }}
+                    flexDirection={{ xs: 'column', sm: 'row' }}
+                    gap={1.5}
+                    mb={3}
+                >
                     <Box>
-                        <Typography style={{ fontSize: '2em' }} variant="h5" gutterBottom>
-                            Ex Employees
+                        <Box display="flex" alignItems="center" gap={1.5} flexWrap="wrap">
+                            <Typography variant="h4" fontWeight={700} sx={{ lineHeight: 1.2 }}>
+                                Ex-Employees
+                            </Typography>
+                            <Chip
+                                label={`${deletedEmployees.length} ${deletedEmployees.length === 1 ? 'record' : 'records'}${hasMore ? '+' : ''}`}
+                                size="small"
+                                sx={{
+                                    fontWeight: 700,
+                                    bgcolor: alpha(theme.palette.error.main, isDark ? 0.2 : 0.1),
+                                    color: isDark ? theme.palette.error.light : theme.palette.error.dark,
+                                    border: '1px solid',
+                                    borderColor: alpha(theme.palette.error.main, 0.22),
+                                }}
+                            />
+                        </Box>
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                            Dashboard / Ex-Employees — click any card to view or update Date of Leaving
                         </Typography>
                     </Box>
                 </Box>
-                <Grid container spacing={6} alignItems="center" mb={2}>
-                    <Grid item xs={12} md={6}>
-                        <TextField
-                            fullWidth
-                            label="Employee Name"
-                            variant="outlined"
-                            value={searchName}
-                            onChange={handleInputChange}
-                        />
-                    </Grid>
-                    <Grid item xs={12} md={6}>
-                        <FormControl fullWidth>
-                            <Autocomplete
-                                id="designation-select"
-                                options={designations.map((designation) => designation.title).sort()}
-                                getOptionLabel={(option) => option}
-                                renderInput={(params) => <TextField {...params} label="Select Designation" variant="outlined" />}
-                                value={selectedDesignation}
-                                onChange={handleDesignationChange}
+
+                {/* Filter Toolbar */}
+                <Paper
+                    elevation={0}
+                    sx={{
+                        p: 2,
+                        mb: 3,
+                        borderRadius: 3,
+                        border: '1px solid',
+                        borderColor: 'divider',
+                        bgcolor: isDark ? alpha('#fff', 0.02) : 'background.paper',
+                    }}
+                >
+                    <Grid container spacing={2} alignItems="center">
+                        <Grid item xs={12} md={6}>
+                            <TextField
+                                fullWidth
+                                size="small"
+                                label="Search by Employee Name"
+                                variant="outlined"
+                                value={searchName}
+                                onChange={handleInputChange}
+                                InputProps={{
+                                    startAdornment: (
+                                        <InputAdornment position="start">
+                                            <SearchIcon fontSize="small" color="action" />
+                                        </InputAdornment>
+                                    ),
+                                    endAdornment: searchName ? (
+                                        <InputAdornment position="end">
+                                            <IconButton
+                                                size="small"
+                                                aria-label="clear search"
+                                                onClick={() => {
+                                                    setSearchName('');
+                                                    setPage(1);
+                                                    dispatch(resetEmployees());
+                                                    dispatch(deleteEmployees({ page: 1, limit: 12, search: '', designation: '' }));
+                                                }}
+                                            >
+                                                <CloseIcon fontSize="small" />
+                                            </IconButton>
+                                        </InputAdornment>
+                                    ) : null,
+                                }}
                             />
-                        </FormControl>
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                            <FormControl fullWidth>
+                                <Autocomplete
+                                    id="designation-select"
+                                    size="small"
+                                    options={designations.map((designation) => designation.title).sort()}
+                                    getOptionLabel={(option) => option}
+                                    renderInput={(params) => (
+                                        <TextField {...params} label="Filter by Designation" variant="outlined" />
+                                    )}
+                                    value={selectedDesignation || null}
+                                    onChange={handleDesignationChange}
+                                />
+                            </FormControl>
+                        </Grid>
                     </Grid>
-                </Grid>
-                <Grid container spacing={6}>
-                    {error ? (
-                        <Typography>Error: {error}</Typography>
-                    ) : (
-                        deletedEmployees.map((employee: any) => (
-                            <Grid item xs={12} sm={6} md={3} key={employee._id}>
+                </Paper>
+
+                {/* Cards Grid */}
+                {error ? (
+                    <Paper
+                        elevation={0}
+                        sx={{
+                            p: 4,
+                            borderRadius: 3,
+                            border: '1px solid',
+                            borderColor: 'error.light',
+                            textAlign: 'center',
+                        }}
+                    >
+                        <Typography color="error" fontWeight={600}>
+                            Error: {error}
+                        </Typography>
+                    </Paper>
+                ) : deletedEmployees.length === 0 && !loading ? (
+                    <Paper
+                        elevation={0}
+                        sx={{
+                            py: 8,
+                            px: 3,
+                            borderRadius: 3,
+                            border: '1px dashed',
+                            borderColor: 'divider',
+                            textAlign: 'center',
+                            bgcolor: isDark ? alpha('#fff', 0.02) : alpha('#000', 0.01),
+                        }}
+                    >
+                        <Box
+                            sx={{
+                                width: 64,
+                                height: 64,
+                                mx: 'auto',
+                                mb: 2,
+                                borderRadius: '50%',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                bgcolor: alpha(theme.palette.error.main, isDark ? 0.16 : 0.08),
+                                color: 'error.main',
+                            }}
+                        >
+                            <PersonOffIcon sx={{ fontSize: 32 }} />
+                        </Box>
+                        <Typography variant="h6" fontWeight={700}>
+                            No ex-employees found
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: hasFilters ? 2 : 0 }}>
+                            {hasFilters
+                                ? 'No archived employees match your current search or designation filter.'
+                                : 'Employees moved to Ex-Employees will appear here.'}
+                        </Typography>
+                        {hasFilters && (
+                            <Button
+                                variant="outlined"
+                                size="small"
+                                onClick={() => {
+                                    setSearchName('');
+                                    setSelectedDesignation('');
+                                    setPage(1);
+                                    dispatch(resetEmployees());
+                                    dispatch(deleteEmployees({ page: 1, limit: 12, search: '', designation: '' }));
+                                }}
+                                sx={{ borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+                            >
+                                Clear Filters
+                            </Button>
+                        )}
+                    </Paper>
+                ) : (
+                    <Grid container spacing={3}>
+                        {sortedDeletedEmployees.map((employee: any) => (
+                            <Grid item xs={12} sm={6} md={4} lg={3} key={employee._id}>
                                 <EmployeeCard
                                     employee={employee.employee_data}
                                     id={employee._id}
@@ -231,11 +412,14 @@ export default function DeletedEmployeeGrid() {
                                     handleEditEmployeeClick={() => handleEditEmployeeClick(employee)}
                                     handleDelete={handleDelete}
                                     deletedEmployee={true}
+                                    leavingDate={resolveExEmployeeLeavingDate(employee)}
+                                    leavingDateSource={getLeavingDateSource(employee)}
+                                    onViewDetails={() => setSelectedExEmployee(employee)}
                                 />
                             </Grid>
-                        ))
-                    )}
-                </Grid>
+                        ))}
+                    </Grid>
+                )}
                 {loading && <Loader />}
             </Box>
         </>

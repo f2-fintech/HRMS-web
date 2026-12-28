@@ -24,6 +24,8 @@ import {
 } from '@mui/material'
 import EmailIcon from '@mui/icons-material/Email'
 import PhoneIcon from '@mui/icons-material/Phone'
+import CalendarTodayIcon from '@mui/icons-material/CalendarToday'
+import EventBusyIcon from '@mui/icons-material/EventBusy'
 import { Edit } from '@mui/icons-material'
 import ProfileForm from '@/components/profileForm/ProfileForm'
 import CloseIcon from '@mui/icons-material/Close'
@@ -436,9 +438,30 @@ const Profile = () => {
                             <Typography variant='h6' color='text.secondary' sx={{ mb: 2, fontWeight: 500 }}>
                                 {userData?.designation}
                             </Typography>
-                            <Typography variant='subtitle1' color='text.secondary' sx={{ mb: 2, fontWeight: 500 }}>
-                                DOJ: {userData?.joining_date ? new Date(userData.joining_date).toLocaleDateString() : 'N/A'}
-                            </Typography>
+                            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}>
+                                <Chip
+                                    icon={<CalendarTodayIcon sx={{ fontSize: '15px !important' }} />}
+                                    label={`DOJ: ${userData?.joining_date ? new Date(userData.joining_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A'}`}
+                                    size='small'
+                                    variant='outlined'
+                                    sx={{ fontWeight: 600, px: 0.5 }}
+                                />
+                                {(userData?.leaving_date || userData?.deleted_at || userData?.deletedAt) && (
+                                    <Chip
+                                        icon={<EventBusyIcon sx={{ fontSize: '15px !important' }} />}
+                                        label={`DOL: ${new Date(userData.leaving_date || userData.deleted_at || userData.deletedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`}
+                                        size='small'
+                                        sx={{
+                                            fontWeight: 700,
+                                            px: 0.5,
+                                            bgcolor: alpha(theme.palette.error.main, 0.1),
+                                            color: theme.palette.error.main,
+                                            border: '1px solid',
+                                            borderColor: alpha(theme.palette.error.main, 0.28)
+                                        }}
+                                    />
+                                )}
+                            </Box>
 
                             <Box sx={{ display: 'flex', mb: 3, flexWrap: 'wrap' }}>
                                 <Tooltip title='Send Email' arrow>
