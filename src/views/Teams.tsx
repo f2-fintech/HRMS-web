@@ -12,6 +12,8 @@ import type { GridColDef } from '@mui/x-data-grid'
 import { DataGrid } from '@mui/x-data-grid'
 import AddIcon from '@mui/icons-material/Add'
 import DeleteIcon from '@mui/icons-material/Delete'
+import ModuleAccessButton from '@/components/access-control/ModuleAccessButton'
+import { hasExplicitDeny } from '@/utility/permissions'
 import { DriveFileRenameOutlineOutlined, Search, People, Code, Person } from '@mui/icons-material'
 import { createTheme, ThemeProvider } from '@mui/material/styles'
 import { fetchTeams } from '@/redux/features/teams/teamsSlice'
@@ -340,15 +342,17 @@ export default function TeamGrid() {
               >
                 <DriveFileRenameOutlineOutlined fontSize="small" />
               </Button>
-              <Button
-                color="error"
-                variant="contained"
-                size="small"
-                sx={{ minWidth: '40px' }}
-                onClick={() => confirmDeleteTeam(_id)}
-              >
-                <DeleteIcon fontSize="small" />
-              </Button>
+              {!hasExplicitDeny('teams.delete') && (
+                <Button
+                  color="error"
+                  variant="contained"
+                  size="small"
+                  sx={{ minWidth: '40px' }}
+                  onClick={() => confirmDeleteTeam(_id)}
+                >
+                  <DeleteIcon fontSize="small" />
+                </Button>
+              )}
             </Box>
           )
         }
@@ -428,7 +432,12 @@ export default function TeamGrid() {
               Dashboard / Team
             </Typography>
           </Box>
-          <Box display='flex' alignItems='center'>
+          <Box display='flex' alignItems='center' gap={1.5}>
+            <ModuleAccessButton
+              title='Teams'
+              label='Access'
+              permissionKeys={['teams.manage', 'teams.delete']}
+            />
             {userRole === '1' && (
               <Button
                 style={{ borderRadius: 50, backgroundColor: '#ff902f' }}

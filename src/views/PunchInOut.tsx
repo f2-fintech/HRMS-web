@@ -17,6 +17,8 @@ import Snackbar from '@mui/material/Snackbar'
 import MuiAlert from '@mui/material/Alert'
 import imageCompression from 'browser-image-compression'
 import { socket } from '@/utility/socket';
+import { detectFaceInImage } from '@/utility/faceDetection'
+import type { FaceCheckStatus } from '@/utility/faceDetection'
 
 interface PunchInOutProps {
     selectedDate: string
@@ -802,6 +804,46 @@ const FieldPunchOutModal: React.FC<{
 
 // ─── Field Punch In Image Modal ─────────────────────────────────────
 // ─── Punch In Image Modal ─────────────────────────────────────
+const isFaceBlocked = (status: FaceCheckStatus) =>
+    status === 'checking' || status === 'no_face' || status === 'too_small'
+
+const renderFaceStatusBadge = (status: FaceCheckStatus, message: string) => {
+    if (status === 'idle' || status === 'error') return null
+    if (status === 'checking') {
+        return (
+            <div style={{ fontSize: 10.5, color: '#2563eb', fontWeight: 500, marginTop: 4, textAlign: 'center' }}>
+                🔍 Checking face...
+            </div>
+        )
+    }
+    if (status === 'ok') {
+        return (
+            <div style={{ fontSize: 10.5, color: '#16a34a', fontWeight: 600, marginTop: 4, textAlign: 'center' }}>
+                ✓ {message || 'Face verified'}
+            </div>
+        )
+    }
+
+    return (
+        <div
+            style={{
+                fontSize: 10.5,
+                color: '#dc2626',
+                background: '#fef2f2',
+                border: '1px solid #fecaca',
+                borderRadius: 6,
+                padding: '4px 6px',
+                fontWeight: 600,
+                marginTop: 4,
+                textAlign: 'center',
+                lineHeight: 1.3
+            }}
+        >
+            ⚠ {message || 'Face not detected — please retake'}
+        </div>
+    )
+}
+
 const PunchInImageModal: React.FC<{
     punchType: 'HOME' | 'OFFICE' | 'FIELD'
     onClose: () => void
@@ -815,6 +857,8 @@ const PunchInImageModal: React.FC<{
     const [submitting, setSubmitting] = useState(false)
     const [isCompressingFront, setIsCompressingFront] = useState(false)
     const [isCompressingBack, setIsCompressingBack] = useState(false)
+    const [frontFaceStatus, setFrontFaceStatus] = useState<FaceCheckStatus>('idle')
+    const [frontFaceMessage, setFrontFaceMessage] = useState('')
     const frontInputRef = useRef<HTMLInputElement | null>(null)
     const backInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -823,6 +867,7 @@ const PunchInImageModal: React.FC<{
         which: 'front' | 'back'
     ) => {
         const file = e.target.files?.[0]
+        e.target.value = ''
         if (!file) return
 
         if (!file.type.startsWith('image/')) {
@@ -832,6 +877,8 @@ const PunchInImageModal: React.FC<{
 
         if (which === 'front') {
             setIsCompressingFront(true)
+            setFrontFaceStatus('idle')
+            setFrontFaceMessage('')
         } else {
             setIsCompressingBack(true)
         }
@@ -847,6 +894,14 @@ const PunchInImageModal: React.FC<{
             if (which === 'front') {
                 setFrontFile(compressedFile)
                 setFrontPreview(URL.createObjectURL(compressedFile))
+                setIsCompressingFront(false)
+                setFrontFaceStatus('checking')
+                const check = await detectFaceInImage(compressedFile)
+                setFrontFaceStatus(check.status)
+                setFrontFaceMessage(check.message)
+                if (!check.ok) {
+                    setFrontFile(null)
+                }
             } else {
                 setBackFile(compressedFile)
                 setBackPreview(URL.createObjectURL(compressedFile))
@@ -861,6 +916,14 @@ const PunchInImageModal: React.FC<{
     }
 
     const handleSubmit = async () => {
+        if (frontFaceStatus === 'checking') {
+            alert('⏳ Please wait, checking face...')
+            return
+        }
+        if (frontFaceStatus === 'no_face' || frontFaceStatus === 'too_small') {
+            alert(`⚠ ${frontFaceMessage || 'Face nahi dikh raha! Please selfie retake karein.'}`)
+            return
+        }
         if (!frontFile || !backFile) {
             alert('📷 Front and back photos are required.')
             return
@@ -883,54 +946,70 @@ const PunchInImageModal: React.FC<{
         inputRef: React.RefObject<HTMLInputElement>,
         which: 'front' | 'back',
         isCompressing: boolean
-    ) => (
-        <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 12, color: '#64748b', fontWeight: 500, marginBottom: 6 }}>{label}</div>
-            <div
-                onClick={() => !submitting && !isCompressing && inputRef.current?.click()}
-                style={{
-                    width: '100%', height: 140, borderRadius: 10,
-                    border: preview && !isCompressing ? 'none' : '1.5px dashed #cbd5e1',
-                    background: preview && !isCompressing ? '#000' : '#f8fafc',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    cursor: (submitting || isCompressing) ? 'not-allowed' : 'pointer', overflow: 'hidden',
-                }}
-            >
-                {isCompressing ? (
-                    <div style={{ textAlign: 'center', color: '#94a3b8' }}>
-                        <div style={{ fontSize: 11 }}>Wait, Compressing...</div>
-                    </div>
-                ) : preview ? (
-                    <img src={preview} alt={label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                ) : (
-                    <div style={{ textAlign: 'center', color: '#94a3b8' }}>
-                        <div style={{ fontSize: 22, marginBottom: 4 }}>📷</div>
-                        <div style={{ fontSize: 11 }}>Tap to capture</div>
-                    </div>
-                )}
-            </div>
-            <input
-                ref={inputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={(e) => handleFileChange(e, which)}
-                style={{ display: 'none' }}
-            />
-            {preview && !submitting && !isCompressing && (
-                <button
-                    onClick={() => inputRef.current?.click()}
+    ) => {
+        const isFront = which === 'front'
+        const hasFaceError = isFront && (frontFaceStatus === 'no_face' || frontFaceStatus === 'too_small')
+        const hasFaceOk = isFront && frontFaceStatus === 'ok'
+        const busy = isCompressing || (isFront && frontFaceStatus === 'checking')
+
+        return (
+            <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 12, color: '#64748b', fontWeight: 500, marginBottom: 6 }}>{label}</div>
+                <div
+                    onClick={() => !submitting && !busy && inputRef.current?.click()}
                     style={{
-                        width: '100%', padding: 6, marginTop: 6,
-                        border: '1px dashed #cbd5e1', borderRadius: 8, background: 'transparent',
-                        color: '#64748b', fontSize: 11, cursor: 'pointer'
+                        width: '100%', height: 140, borderRadius: 10,
+                        border: hasFaceError
+                            ? '2px solid #ef4444'
+                            : hasFaceOk
+                                ? '2px solid #22c55e'
+                                : preview && !isCompressing ? 'none' : '1.5px dashed #cbd5e1',
+                        background: preview && !isCompressing ? '#000' : '#f8fafc',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        cursor: (submitting || busy) ? 'not-allowed' : 'pointer', overflow: 'hidden',
                     }}
                 >
-                    🔄 Retake
-                </button>
-            )}
-        </div>
-    )
+                    {isCompressing ? (
+                        <div style={{ textAlign: 'center', color: '#94a3b8' }}>
+                            <div style={{ fontSize: 11 }}>Wait, Compressing...</div>
+                        </div>
+                    ) : preview ? (
+                        <img src={preview} alt={label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                        <div style={{ textAlign: 'center', color: '#94a3b8' }}>
+                            <div style={{ fontSize: 22, marginBottom: 4 }}>📷</div>
+                            <div style={{ fontSize: 11 }}>{isFront ? 'Tap for selfie' : 'Tap to capture'}</div>
+                        </div>
+                    )}
+                </div>
+                {isFront && preview && !isCompressing && renderFaceStatusBadge(frontFaceStatus, frontFaceMessage)}
+                <input
+                    ref={inputRef}
+                    type="file"
+                    accept="image/*"
+                    capture={isFront ? 'user' : 'environment'}
+                    onChange={(e) => handleFileChange(e, which)}
+                    style={{ display: 'none' }}
+                />
+                {preview && !submitting && !busy && (
+                    <button
+                        onClick={() => inputRef.current?.click()}
+                        style={{
+                            width: '100%', padding: 6, marginTop: 6,
+                            border: hasFaceError ? '1px solid #ef4444' : '1px dashed #cbd5e1',
+                            borderRadius: 8,
+                            background: hasFaceError ? '#fef2f2' : 'transparent',
+                            color: hasFaceError ? '#dc2626' : '#64748b',
+                            fontWeight: hasFaceError ? 600 : 400,
+                            fontSize: 11, cursor: 'pointer'
+                        }}
+                    >
+                        {hasFaceError ? '🔄 Retake Selfie' : '🔄 Retake'}
+                    </button>
+                )}
+            </div>
+        )
+    }
 
     return (
         <div style={{
@@ -1006,11 +1085,11 @@ const PunchInImageModal: React.FC<{
                     </button>
                     <button
                         onClick={handleSubmit}
-                        disabled={submitting || !frontFile || !backFile}
+                        disabled={submitting || !frontFile || !backFile || isFaceBlocked(frontFaceStatus)}
                         style={{
                             padding: '8px 20px', border: 'none', borderRadius: 8,
-                            background: submitting ? '#1d4ed8' : (!frontFile || !backFile ? '#cbd5e1' : '#2563eb'),
-                            cursor: submitting || !frontFile || !backFile ? 'not-allowed' : 'pointer',
+                            background: submitting ? '#1d4ed8' : (!frontFile || !backFile || isFaceBlocked(frontFaceStatus) ? '#cbd5e1' : '#2563eb'),
+                            cursor: submitting || !frontFile || !backFile || isFaceBlocked(frontFaceStatus) ? 'not-allowed' : 'pointer',
                             color: '#fff', fontSize: 13, fontWeight: 500,
                             position: 'relative', overflow: 'hidden',
                             display: 'flex', alignItems: 'center', justifyContent: 'center'
@@ -1057,6 +1136,8 @@ const SwitchTypeImageModal: React.FC<{
     const [submitting, setSubmitting] = useState(false)
     const [isCompressingFront, setIsCompressingFront] = useState(false)
     const [isCompressingBack, setIsCompressingBack] = useState(false)
+    const [frontFaceStatus, setFrontFaceStatus] = useState<FaceCheckStatus>('idle')
+    const [frontFaceMessage, setFrontFaceMessage] = useState('')
     const frontInputRef = useRef<HTMLInputElement | null>(null)
     const backInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -1065,6 +1146,7 @@ const SwitchTypeImageModal: React.FC<{
         which: 'front' | 'back'
     ) => {
         const file = e.target.files?.[0]
+        e.target.value = ''
         if (!file) return
 
         if (!file.type.startsWith('image/')) {
@@ -1074,6 +1156,8 @@ const SwitchTypeImageModal: React.FC<{
 
         if (which === 'front') {
             setIsCompressingFront(true)
+            setFrontFaceStatus('idle')
+            setFrontFaceMessage('')
         } else {
             setIsCompressingBack(true)
         }
@@ -1089,6 +1173,14 @@ const SwitchTypeImageModal: React.FC<{
             if (which === 'front') {
                 setFrontFile(compressedFile)
                 setFrontPreview(URL.createObjectURL(compressedFile))
+                setIsCompressingFront(false)
+                setFrontFaceStatus('checking')
+                const check = await detectFaceInImage(compressedFile)
+                setFrontFaceStatus(check.status)
+                setFrontFaceMessage(check.message)
+                if (!check.ok) {
+                    setFrontFile(null)
+                }
             } else {
                 setBackFile(compressedFile)
                 setBackPreview(URL.createObjectURL(compressedFile))
@@ -1103,6 +1195,14 @@ const SwitchTypeImageModal: React.FC<{
     }
 
     const handleSubmit = async () => {
+        if (frontFaceStatus === 'checking') {
+            alert('⏳ Please wait, checking face...')
+            return
+        }
+        if (frontFaceStatus === 'no_face' || frontFaceStatus === 'too_small') {
+            alert(`⚠ ${frontFaceMessage || 'Face nahi dikh raha! Please selfie retake karein.'}`)
+            return
+        }
         if (!frontFile || !backFile) {
             alert('📷 Front and back photos are required.')
             return
@@ -1125,54 +1225,70 @@ const SwitchTypeImageModal: React.FC<{
         inputRef: React.RefObject<HTMLInputElement>,
         which: 'front' | 'back',
         isCompressing: boolean
-    ) => (
-        <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 12, color: '#64748b', fontWeight: 500, marginBottom: 6 }}>{label}</div>
-            <div
-                onClick={() => !submitting && !isCompressing && inputRef.current?.click()}
-                style={{
-                    width: '100%', height: 140, borderRadius: 10,
-                    border: preview && !isCompressing ? 'none' : '1.5px dashed #cbd5e1',
-                    background: preview && !isCompressing ? '#000' : '#f8fafc',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    cursor: (submitting || isCompressing) ? 'not-allowed' : 'pointer', overflow: 'hidden',
-                }}
-            >
-                {isCompressing ? (
-                    <div style={{ textAlign: 'center', color: '#94a3b8' }}>
-                        <div style={{ fontSize: 11 }}>Wait, Compressing...</div>
-                    </div>
-                ) : preview ? (
-                    <img src={preview} alt={label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                ) : (
-                    <div style={{ textAlign: 'center', color: '#94a3b8' }}>
-                        <div style={{ fontSize: 22, marginBottom: 4 }}>📷</div>
-                        <div style={{ fontSize: 11 }}>Tap to capture</div>
-                    </div>
-                )}
-            </div>
-            <input
-                ref={inputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={(e) => handleFileChange(e, which)}
-                style={{ display: 'none' }}
-            />
-            {preview && !submitting && !isCompressing && (
-                <button
-                    onClick={() => inputRef.current?.click()}
+    ) => {
+        const isFront = which === 'front'
+        const hasFaceError = isFront && (frontFaceStatus === 'no_face' || frontFaceStatus === 'too_small')
+        const hasFaceOk = isFront && frontFaceStatus === 'ok'
+        const busy = isCompressing || (isFront && frontFaceStatus === 'checking')
+
+        return (
+            <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 12, color: '#64748b', fontWeight: 500, marginBottom: 6 }}>{label}</div>
+                <div
+                    onClick={() => !submitting && !busy && inputRef.current?.click()}
                     style={{
-                        width: '100%', padding: 6, marginTop: 6,
-                        border: '1px dashed #cbd5e1', borderRadius: 8, background: 'transparent',
-                        color: '#64748b', fontSize: 11, cursor: 'pointer'
+                        width: '100%', height: 140, borderRadius: 10,
+                        border: hasFaceError
+                            ? '2px solid #ef4444'
+                            : hasFaceOk
+                                ? '2px solid #22c55e'
+                                : preview && !isCompressing ? 'none' : '1.5px dashed #cbd5e1',
+                        background: preview && !isCompressing ? '#000' : '#f8fafc',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        cursor: (submitting || busy) ? 'not-allowed' : 'pointer', overflow: 'hidden',
                     }}
                 >
-                    🔄 Retake
-                </button>
-            )}
-        </div>
-    )
+                    {isCompressing ? (
+                        <div style={{ textAlign: 'center', color: '#94a3b8' }}>
+                            <div style={{ fontSize: 11 }}>Wait, Compressing...</div>
+                        </div>
+                    ) : preview ? (
+                        <img src={preview} alt={label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                        <div style={{ textAlign: 'center', color: '#94a3b8' }}>
+                            <div style={{ fontSize: 22, marginBottom: 4 }}>📷</div>
+                            <div style={{ fontSize: 11 }}>{isFront ? 'Tap for selfie' : 'Tap to capture'}</div>
+                        </div>
+                    )}
+                </div>
+                {isFront && preview && !isCompressing && renderFaceStatusBadge(frontFaceStatus, frontFaceMessage)}
+                <input
+                    ref={inputRef}
+                    type="file"
+                    accept="image/*"
+                    capture={isFront ? 'user' : 'environment'}
+                    onChange={(e) => handleFileChange(e, which)}
+                    style={{ display: 'none' }}
+                />
+                {preview && !submitting && !busy && (
+                    <button
+                        onClick={() => inputRef.current?.click()}
+                        style={{
+                            width: '100%', padding: 6, marginTop: 6,
+                            border: hasFaceError ? '1px solid #ef4444' : '1px dashed #cbd5e1',
+                            borderRadius: 8,
+                            background: hasFaceError ? '#fef2f2' : 'transparent',
+                            color: hasFaceError ? '#dc2626' : '#64748b',
+                            fontWeight: hasFaceError ? 600 : 400,
+                            fontSize: 11, cursor: 'pointer'
+                        }}
+                    >
+                        {hasFaceError ? '🔄 Retake Selfie' : '🔄 Retake'}
+                    </button>
+                )}
+            </div>
+        )
+    }
 
     return (
         <div style={{
@@ -1261,11 +1377,11 @@ const SwitchTypeImageModal: React.FC<{
                     </button>
                     <button
                         onClick={handleSubmit}
-                        disabled={submitting || !frontFile || !backFile}
+                        disabled={submitting || !frontFile || !backFile || isFaceBlocked(frontFaceStatus)}
                         style={{
                             padding: '8px 20px', border: 'none', borderRadius: 8,
-                            background: submitting ? '#0369a1' : (!frontFile || !backFile ? '#cbd5e1' : '#0284c7'),
-                            cursor: submitting || !frontFile || !backFile ? 'not-allowed' : 'pointer',
+                            background: submitting ? '#0369a1' : (!frontFile || !backFile || isFaceBlocked(frontFaceStatus) ? '#cbd5e1' : '#0284c7'),
+                            cursor: submitting || !frontFile || !backFile || isFaceBlocked(frontFaceStatus) ? 'not-allowed' : 'pointer',
                             color: '#fff', fontSize: 13, fontWeight: 500,
                             position: 'relative', overflow: 'hidden',
                             display: 'flex', alignItems: 'center', justifyContent: 'center'
@@ -1310,6 +1426,10 @@ const FieldLogModal: React.FC<{
     const [frontFile, setFrontFile] = useState<File | null>(null)
     const [backFile, setBackFile] = useState<File | null>(null)
     const [submitting, setSubmitting] = useState(false)
+    const [isCompressingFront, setIsCompressingFront] = useState(false)
+    const [isCompressingBack, setIsCompressingBack] = useState(false)
+    const [frontFaceStatus, setFrontFaceStatus] = useState<FaceCheckStatus>('idle')
+    const [frontFaceMessage, setFrontFaceMessage] = useState('')
     const frontInputRef = useRef<HTMLInputElement | null>(null)
     const backInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -1318,6 +1438,7 @@ const FieldLogModal: React.FC<{
         which: 'front' | 'back'
     ) => {
         const f = e.target.files?.[0]
+        e.target.value = ''
         if (!f) return
         if (!f.type.startsWith('image/')) {
             alert('Please select a valid image file')
@@ -1327,8 +1448,12 @@ const FieldLogModal: React.FC<{
         // Instantly show preview
         if (which === 'front') {
             setFrontPreview(URL.createObjectURL(f))
+            setIsCompressingFront(true)
+            setFrontFaceStatus('idle')
+            setFrontFaceMessage('')
         } else {
             setBackPreview(URL.createObjectURL(f))
+            setIsCompressingBack(true)
         }
 
         try {
@@ -1341,12 +1466,23 @@ const FieldLogModal: React.FC<{
 
             if (which === 'front') {
                 setFrontFile(compressedFile)
+                setIsCompressingFront(false)
+                setFrontFaceStatus('checking')
+                const check = await detectFaceInImage(compressedFile)
+                setFrontFaceStatus(check.status)
+                setFrontFaceMessage(check.message)
+                if (!check.ok) {
+                    setFrontFile(null)
+                }
             } else {
                 setBackFile(compressedFile)
             }
         } catch (error) {
             console.error('Error compressing image:', error)
             alert('Failed to process image. Please try again.')
+        } finally {
+            if (which === 'front') setIsCompressingFront(false)
+            else setIsCompressingBack(false)
         }
     }
 
@@ -1361,6 +1497,14 @@ const FieldLogModal: React.FC<{
         }
         if (!agenda.trim()) {
             alert('📝 Agenda likhna zaroori hai.')
+            return
+        }
+        if (frontFaceStatus === 'checking') {
+            alert('⏳ Please wait, checking face...')
+            return
+        }
+        if (frontFaceStatus === 'no_face' || frontFaceStatus === 'too_small') {
+            alert(`⚠ ${frontFaceMessage || 'Face nahi dikh raha! Please selfie retake karein.'}`)
             return
         }
         if (!frontFile || !backFile) {
@@ -1385,51 +1529,72 @@ const FieldLogModal: React.FC<{
         label: string,
         preview: string | null,
         inputRef: React.RefObject<HTMLInputElement>,
-        which: 'front' | 'back'
-    ) => (
-        <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 12, color: '#64748b', fontWeight: 500, marginBottom: 6 }}>{label} *</div>
-            <div
-                onClick={() => !submitting && inputRef.current?.click()}
-                style={{
-                    width: '100%', height: 130, borderRadius: 10,
-                    border: preview ? 'none' : '1.5px dashed #cbd5e1',
-                    background: preview ? '#000' : '#f8fafc',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    cursor: submitting ? 'not-allowed' : 'pointer', overflow: 'hidden',
-                }}
-            >
-                {preview ? (
-                    <img src={preview} alt={label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                ) : (
-                    <div style={{ textAlign: 'center', color: '#94a3b8' }}>
-                        <div style={{ fontSize: 20, marginBottom: 4 }}>📷</div>
-                        <div style={{ fontSize: 11 }}>Tap to capture</div>
-                    </div>
-                )}
-            </div>
-            <input
-                ref={inputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={(e) => handleFileChange(e, which)}
-                style={{ display: 'none' }}
-            />
-            {preview && !submitting && (
-                <button
-                    onClick={() => inputRef.current?.click()}
+        which: 'front' | 'back',
+        isCompressing: boolean
+    ) => {
+        const isFront = which === 'front'
+        const hasFaceError = isFront && (frontFaceStatus === 'no_face' || frontFaceStatus === 'too_small')
+        const hasFaceOk = isFront && frontFaceStatus === 'ok'
+        const busy = isCompressing || (isFront && frontFaceStatus === 'checking')
+
+        return (
+            <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 12, color: '#64748b', fontWeight: 500, marginBottom: 6 }}>{label} *</div>
+                <div
+                    onClick={() => !submitting && !busy && inputRef.current?.click()}
                     style={{
-                        width: '100%', padding: 6, marginTop: 6,
-                        border: '1px dashed #cbd5e1', borderRadius: 8, background: 'transparent',
-                        color: '#64748b', fontSize: 11, cursor: 'pointer'
+                        width: '100%', height: 130, borderRadius: 10,
+                        border: hasFaceError
+                            ? '2px solid #ef4444'
+                            : hasFaceOk
+                                ? '2px solid #22c55e'
+                                : preview ? 'none' : '1.5px dashed #cbd5e1',
+                        background: preview ? '#000' : '#f8fafc',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        cursor: submitting || busy ? 'not-allowed' : 'pointer', overflow: 'hidden',
                     }}
                 >
-                    🔄 Retake
-                </button>
-            )}
-        </div>
-    )
+                    {isCompressing ? (
+                        <div style={{ textAlign: 'center', color: '#94a3b8' }}>
+                            <div style={{ fontSize: 11 }}>Wait, Compressing...</div>
+                        </div>
+                    ) : preview ? (
+                        <img src={preview} alt={label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                        <div style={{ textAlign: 'center', color: '#94a3b8' }}>
+                            <div style={{ fontSize: 20, marginBottom: 4 }}>📷</div>
+                            <div style={{ fontSize: 11 }}>{isFront ? 'Tap for selfie' : 'Tap to capture'}</div>
+                        </div>
+                    )}
+                </div>
+                {isFront && preview && !isCompressing && renderFaceStatusBadge(frontFaceStatus, frontFaceMessage)}
+                <input
+                    ref={inputRef}
+                    type="file"
+                    accept="image/*"
+                    capture={isFront ? 'user' : 'environment'}
+                    onChange={(e) => handleFileChange(e, which)}
+                    style={{ display: 'none' }}
+                />
+                {preview && !submitting && !busy && (
+                    <button
+                        onClick={() => inputRef.current?.click()}
+                        style={{
+                            width: '100%', padding: 6, marginTop: 6,
+                            border: hasFaceError ? '1px solid #ef4444' : '1px dashed #cbd5e1',
+                            borderRadius: 8,
+                            background: hasFaceError ? '#fef2f2' : 'transparent',
+                            color: hasFaceError ? '#dc2626' : '#64748b',
+                            fontWeight: hasFaceError ? 600 : 400,
+                            fontSize: 11, cursor: 'pointer'
+                        }}
+                    >
+                        {hasFaceError ? '🔄 Retake Selfie' : '🔄 Retake'}
+                    </button>
+                )}
+            </div>
+        )
+    }
 
     return (
         <div style={{
@@ -1514,10 +1679,10 @@ const FieldLogModal: React.FC<{
                     }}>
                         Cancel
                     </button>
-                    <button onClick={handleSubmit} disabled={submitting} style={{
+                    <button onClick={handleSubmit} disabled={submitting || !frontFile || !backFile || isFaceBlocked(frontFaceStatus)} style={{
                         padding: '8px 20px', border: 'none', borderRadius: 8,
-                        background: submitting ? '#15803d' : '#16a34a',
-                        cursor: submitting ? 'not-allowed' : 'pointer',
+                        background: submitting ? '#15803d' : (!frontFile || !backFile || isFaceBlocked(frontFaceStatus) ? '#cbd5e1' : '#16a34a'),
+                        cursor: submitting || !frontFile || !backFile || isFaceBlocked(frontFaceStatus) ? 'not-allowed' : 'pointer',
                         color: '#fff', fontSize: 13, fontWeight: 500,
                         position: 'relative', overflow: 'hidden',
                         display: 'flex', alignItems: 'center', justifyContent: 'center'

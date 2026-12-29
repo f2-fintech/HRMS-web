@@ -43,6 +43,7 @@ import {
   resolveExEmployeeLeavingDate,
   toInputDate
 } from '@/utility/exEmployeeDate'
+import { hasExplicitAllow, hasExplicitDeny } from '@/utility/permissions'
 
 interface ExEmployeeDetailsModalProps {
   open: boolean
@@ -206,8 +207,12 @@ const ExEmployeeDetailsModal: React.FC<ExEmployeeDetailsModalProps> = ({
 
   if (!record) return null
 
-  const canEdit = [1, 6].includes(Number(userRole))
-  const canRestore = Number(userRole) === 1
+  const canEdit =
+    !hasExplicitDeny('employees.edit') &&
+    (hasExplicitAllow('employees.edit') || [1, 6].includes(Number(userRole)))
+  const canRestore =
+    !hasExplicitDeny('employees.restore') &&
+    (hasExplicitAllow('employees.restore') || Number(userRole) === 1)
   const fullName = `${emp.first_name || ''} ${emp.last_name || ''}`.trim() || 'Ex-Employee'
   const designationDisplay = emp.designation_id?.title || emp.designation || 'N/A'
   const archivedAt = record?.deleted_at || record?.deletedAt || record?.createdAt || record?.created_at || ''

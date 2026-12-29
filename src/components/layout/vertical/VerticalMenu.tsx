@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useTheme } from '@mui/material/styles'
 import PerfectScrollbar from 'react-perfect-scrollbar'
 import HolidayVillageIcon from '@mui/icons-material/HolidayVillage'
+import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings'
 import EventAvailableIcon from '@mui/icons-material/EventAvailable'
 import MeetingRoomIcon from '@mui/icons-material/MeetingRoom'
 import GroupIcon from '@mui/icons-material/Group'
@@ -93,10 +94,10 @@ const VerticalMenu = ({ scrollMenu }: { scrollMenu: (container: any, isPerfectSc
           )}
 
 
-       
-            <MenuItem href={`/employees`} icon={<i className='ri-user-3-line' />}>
-              Employees
-            </MenuItem>
+
+          <MenuItem href={`/employees`} icon={<i className='ri-user-3-line' />}>
+            Employees
+          </MenuItem>
 
           <MenuItem href={`/visitors`} icon={<i className='ri-user-3-line' />}>
             Visitors
@@ -173,20 +174,20 @@ const VerticalMenu = ({ scrollMenu }: { scrollMenu: (container: any, isPerfectSc
           </MenuSection>
         )}
 
-          <MenuSection label='Finance & Expense'>
-        {userRole === "1" && (
+        <MenuSection label='Finance & Expense'>
+          {userRole === "1" && (
             <MenuItem href={`/payroll`} icon={<RequestQuoteIcon />}>
               Payroll & Payslips
             </MenuItem>
 
           )}
-            <MenuItem href={`/fine`} icon={<GavelIcon />}>
-              Fine
-            </MenuItem>
-            <MenuItem href={`/loan-calculator`} icon={<CalculateIcon />}>
-               Incentive Calculator
-            </MenuItem>
-          </MenuSection>
+          <MenuItem href={`/fine`} icon={<GavelIcon />}>
+            Fine
+          </MenuItem>
+          <MenuItem href={`/loan-calculator`} icon={<CalculateIcon />}>
+            Incentive Calculator
+          </MenuItem>
+        </MenuSection>
 
         {userRole !== "0" && userRole !== "1" && (
           <MenuSection label='My Finance'>
@@ -226,6 +227,14 @@ const VerticalMenu = ({ scrollMenu }: { scrollMenu: (container: any, isPerfectSc
             Assets / Inventory
           </MenuItem>
         </MenuSection>
+
+        {(userRole === "0" || userRole === "1") && (
+          <MenuSection label='Administration'>
+            <MenuItem href={`/access-control`} icon={<AdminPanelSettingsIcon />}>
+              Access Control
+            </MenuItem>
+          </MenuSection>
+        )}
       </Menu>
     </ScrollWrapper>
   )

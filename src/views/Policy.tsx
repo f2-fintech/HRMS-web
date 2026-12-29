@@ -5,6 +5,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import DeleteIcon from '@mui/icons-material/Delete'
 import { useTheme } from '@mui/material/styles'
 import FileDownloadIcon from '@mui/icons-material/FileDownload'
+import ModuleAccessButton from '@/components/access-control/ModuleAccessButton'
+import { hasExplicitDeny } from '@/utility/permissions'
 import VisibilityIcon from '@mui/icons-material/Visibility'
 import {
   Box,
@@ -282,14 +284,16 @@ const PolicyGrid = () => {
                 </IconButton>
               </Tooltip>
 
-              <Tooltip title="Delete Policy" arrow>
-                <IconButton
-                  onClick={() => handleDeleteClick(policy._id)}
-                  color="error"
-                >
-                  <DeleteIcon />
-                </IconButton>
-              </Tooltip>
+              {!hasExplicitDeny('policies.delete') && (
+                <Tooltip title="Delete Policy" arrow>
+                  <IconButton
+                    onClick={() => handleDeleteClick(policy._id)}
+                    color="error"
+                  >
+                    <DeleteIcon />
+                  </IconButton>
+                </Tooltip>
+              )}
             </>
           )}
         </CardActions>
@@ -516,17 +520,24 @@ const PolicyGrid = () => {
               Dashboard / Policy
             </Typography>
           </Box>
-          {userRole === '1' && (
-            <Button
-              style={{ borderRadius: 50, backgroundColor: '#ff902f' }}
-              variant='contained'
-              color='warning'
-              startIcon={<AddIcon />}
-              onClick={handlePolicyAddClick}
-            >
-              Add Policy
-            </Button>
-          )}
+          <Box display='flex' alignItems='center' gap={1.5}>
+            <ModuleAccessButton
+              title='Policies'
+              label='Access'
+              permissionKeys={['policies.manage', 'policies.delete']}
+            />
+            {userRole === '1' && (
+              <Button
+                style={{ borderRadius: 50, backgroundColor: '#ff902f' }}
+                variant='contained'
+                color='warning'
+                startIcon={<AddIcon />}
+                onClick={handlePolicyAddClick}
+              >
+                Add Policy
+              </Button>
+            )}
+          </Box>
         </Box>
 
         <TextField
