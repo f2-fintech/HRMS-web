@@ -88,7 +88,7 @@ export const detectFaceInImage = async (file: File | Blob): Promise<FaceCheckRes
         ok: false,
         status: 'no_face',
         faceCount: 0,
-        message: 'Your face is not visible. Please retake the selfie clearly.'
+        message: 'Your face is not clearly visible. Please retake the selfie.'
       }
     }
 
