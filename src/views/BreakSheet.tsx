@@ -26,6 +26,8 @@ import NotPunchedInToday from '@/views/NotPunchedInToday'
 import TeamBreakSheets from '@/utility/breaksheets/TeamBreakSheets'
 import { fetchTeamsByManager } from '@/redux/features/teams/teamsSlice'
 import EditBreakForm from '@components/breaksheet/BreakSheetForm'
+import ModuleAccessButton from '@/components/access-control/ModuleAccessButton'
+import { hasExplicitAllow, hasExplicitDeny, syncMyPermissions } from '@/utility/permissions'
 
 // Split sub-components
 import BreakControls from '@/components/breaksheet/BreakControls'
@@ -99,8 +101,28 @@ const BreakSheet: React.FC = () => {
     const companyId = employee?.company_id
 
     const ALLOWED_VIEWER_EMPLOYEE_IDS: string[] = [
-        "66bcaa3f2f1270380b77ab24", "697083010a625c1906882679", "66c98c96269ecefff34126b9","69fc59cffcbc67aa5528b129"]
-    const isReadOnlyViewer = ALLOWED_VIEWER_EMPLOYEE_IDS.includes(String(employeeId))
+        "66bcaa3f2f1270380b77ab24", "697083010a625c1906882679", "66c98c96269ecefff34126b9"]
+    const isReadOnlyViewer =
+        !hasExplicitDeny('breaks.view_all', employee) &&
+        (hasExplicitAllow('breaks.view_all', employee) ||
+            ALLOWED_VIEWER_EMPLOYEE_IDS.includes(String(employeeId)))
+
+    const [permUser, setPermUser] = useState<any>(() => employee)
+
+    const canBtn = (key: string, defaultAllowed: boolean) =>
+        !hasExplicitDeny(key, permUser) && (hasExplicitAllow(key, permUser) || defaultAllowed)
+
+    useEffect(() => {
+        syncMyPermissions().then(perms => {
+            if (perms) {
+                try {
+                    setPermUser(JSON.parse(localStorage.getItem('user') || '{}'))
+                } catch {
+                    // ignore
+                }
+            }
+        })
+    }, [])
 
     const isTeamLeader = Boolean(
         userDesignation && (
@@ -896,32 +918,36 @@ const BreakSheet: React.FC = () => {
                 </Alert>
             </Snackbar>
 
-            {/* Row with two buttons */}
+            {/* Row with action buttons */}
             <div className="flex flex-wrap gap-2 mb-2">
                 {/* Missing Punches & Absent Button */}
-                <button
-                    onClick={toggleNotPunchedInToday}
-                    className="group relative px-4 py-2 font-semibold text-white rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 focus:ring-4 focus:ring-blue-200 focus:outline-none shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 ease-out"
-                >
-                    <span className="relative z-10 flex items-center gap-2">
-                        <span className="text-lg">🔍</span>
-                        {showNotPunchedIn ? 'Hide' : 'Missing Punches'}
-                    </span>
-                    <div className="absolute inset-0 bg-gradient-to-r from-blue-400 to-blue-500 rounded-xl opacity-0 group-hover:opacity-20 transition-opacity duration-300"></div>
-                </button>
+                {canBtn('breaks.missing_punches', true) && (
+                    <button
+                        onClick={toggleNotPunchedInToday}
+                        className="group relative px-4 py-2 font-semibold text-white rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 focus:ring-4 focus:ring-blue-200 focus:outline-none shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 ease-out"
+                    >
+                        <span className="relative z-10 flex items-center gap-2">
+                            <span className="text-lg">🔍</span>
+                            {showNotPunchedIn ? 'Hide' : 'Missing Punches'}
+                        </span>
+                        <div className="absolute inset-0 bg-gradient-to-r from-blue-400 to-blue-500 rounded-xl opacity-0 group-hover:opacity-20 transition-opacity duration-300"></div>
+                    </button>
+                )}
 
                 {/* Punched Out Button */}
-                <button
-                    onClick={toggleNotPunchedOut}
-                    className="group relative px-4 py-3 font-semibold text-white rounded-xl bg-gradient-to-r from-slate-600 to-slate-700 hover:from-slate-700 hover:to-slate-800 focus:ring-4 focus:ring-slate-200 focus:outline-none shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 ease-out"
-                >
-                    <span className="relative z-10 flex items-center gap-2">
-                        <span className="text-lg">❌</span>
-                        {showNotPunchedOut ? 'Hide' : 'Punched Out'}
-                    </span>
-                    <div className="absolute inset-0 bg-gradient-to-r from-slate-400 to-slate-500 rounded-xl opacity-0 group-hover:opacity-20 transition-opacity duration-300"></div>
-                </button>
-                {userRole === '1' && (
+                {canBtn('breaks.punched_out', true) && (
+                    <button
+                        onClick={toggleNotPunchedOut}
+                        className="group relative px-4 py-3 font-semibold text-white rounded-xl bg-gradient-to-r from-slate-600 to-slate-700 hover:from-slate-700 hover:to-slate-800 focus:ring-4 focus:ring-slate-200 focus:outline-none shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 ease-out"
+                    >
+                        <span className="relative z-10 flex items-center gap-2">
+                            <span className="text-lg">❌</span>
+                            {showNotPunchedOut ? 'Hide' : 'Punched Out'}
+                        </span>
+                        <div className="absolute inset-0 bg-gradient-to-r from-slate-400 to-slate-500 rounded-xl opacity-0 group-hover:opacity-20 transition-opacity duration-300"></div>
+                    </button>
+                )}
+                {canBtn('breaks.export_excel', userRole === '1') && (
                     <button
                         onClick={handleExportBreakCount}
                         className="px-4 py-3 rounded-xl bg-green-600 text-white"
@@ -930,77 +956,111 @@ const BreakSheet: React.FC = () => {
                     </button>
                 )}
 
-                {/* Admin Buttons - Only shown if userRole is '1' */}
-                {userRole === '1' && (
-                    <>
-                        {/* Monitor Long Breaks Button */}
-                        <button
-                            onClick={fetchExceedBreakEmployees}
-                            className="group relative px-4 py-3 font-semibold text-white rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 focus:ring-4 focus:ring-rose-200 focus:outline-none shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 ease-out"
-                        >
-                            <span className="relative z-10 flex items-center gap-2">
-                                <span className="text-lg">📊</span>
-                                {showExceedBreaks ? 'Collapse Long Breaks' : 'Monitor Long Breaks'}
-                            </span>
-                            <div className="absolute inset-0 bg-gradient-to-r from-rose-400 to-rose-500 rounded-xl opacity-0 group-hover:opacity-20 transition-opacity duration-300"></div>
-                        </button>
-                        <button
-                            onClick={handleExportShiftTime}
-                            className="group relative px-4 py-3 font-semibold text-white rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 focus:ring-4 focus:ring-emerald-200 focus:outline-none shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 ease-out"
-                        >
-                            <span className="relative z-10 flex items-center gap-2">
-                                <span className="text-lg">📤</span>
-                                Export Shift Time
-                            </span>
-                            <div className="absolute inset-0 bg-gradient-to-r from-emerald-400 to-emerald-500 rounded-xl opacity-0 group-hover:opacity-20 transition-opacity duration-300"></div>
-                        </button>
-                        <button
-                            onClick={handleMonthlyExportShiftTime}
-                            className="group relative px-4 py-3 font-semibold text-white rounded-xl bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 focus:ring-4 focus:ring-purple-200 focus:outline-none shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 ease-out"
-                        >
-                            <span className="relative z-10 flex items-center gap-2">
-                                <span className="text-lg">📅</span>
-                                Monthly Shift Report
-                            </span>
-                        </button>
-                        {/* Monitor Shift Not Complete Button */}
-                        <button
-                            onClick={fetchEmpNotCompleteShift}
-                            className="group relative px-4 py-3 font-semibold text-slate-800 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 focus:ring-4 focus:ring-amber-200 focus:outline-none shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 ease-out"
-                        >
-                            <span className="relative z-10 flex items-center gap-2">
-                                <span className="text-lg">⚠️</span>
-                                {showNotcompleteShift ? 'Collapse' : 'Monitor Shift Not Complete'}
-                            </span>
-                            <div className="absolute inset-0 bg-gradient-to-r from-amber-300 to-amber-400 rounded-xl opacity-0 group-hover:opacity-30 transition-opacity duration-300"></div>
-                        </button>
+                <ModuleAccessButton
+                    title='Break Management'
+                    label='Access'
+                    permissionKeys={[
+                        'breaks.view_all',
+                        'breaks.edit',
+                        'breaks.delete',
+                        'breaks.missing_punches',
+                        'breaks.punched_out',
+                        'breaks.export_excel',
+                        'breaks.monitor_long',
+                        'breaks.export_shift',
+                        'breaks.monthly_shift_report',
+                        'breaks.monitor_incomplete_shift',
+                        'breaks.monthly_punches',
+                        'breaks.employees_punches'
+                    ]}
+                    buttonVariant='contained'
+                    sx={{
+                        borderRadius: '12px',
+                        px: 2.5,
+                        py: 1.5,
+                        backgroundColor: '#334155',
+                        color: '#fff',
+                        boxShadow: '0 4px 12px rgba(15,23,42,0.18)',
+                        '&:hover': { backgroundColor: '#1e293b' }
+                    }}
+                />
 
+                {/* Monitor Long Breaks Button */}
+                {canBtn('breaks.monitor_long', userRole === '1') && (
+                    <button
+                        onClick={fetchExceedBreakEmployees}
+                        className="group relative px-4 py-3 font-semibold text-white rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 focus:ring-4 focus:ring-rose-200 focus:outline-none shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 ease-out"
+                    >
+                        <span className="relative z-10 flex items-center gap-2">
+                            <span className="text-lg">📊</span>
+                            {showExceedBreaks ? 'Collapse Long Breaks' : 'Monitor Long Breaks'}
+                        </span>
+                        <div className="absolute inset-0 bg-gradient-to-r from-rose-400 to-rose-500 rounded-xl opacity-0 group-hover:opacity-20 transition-opacity duration-300"></div>
+                    </button>
+                )}
+                {canBtn('breaks.export_shift', userRole === '1') && (
+                    <button
+                        onClick={handleExportShiftTime}
+                        className="group relative px-4 py-3 font-semibold text-white rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 focus:ring-4 focus:ring-emerald-200 focus:outline-none shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 ease-out"
+                    >
+                        <span className="relative z-10 flex items-center gap-2">
+                            <span className="text-lg">📤</span>
+                            Export Shift Time
+                        </span>
+                        <div className="absolute inset-0 bg-gradient-to-r from-emerald-400 to-emerald-500 rounded-xl opacity-0 group-hover:opacity-20 transition-opacity duration-300"></div>
+                    </button>
+                )}
+                {canBtn('breaks.monthly_shift_report', userRole === '1') && (
+                    <button
+                        onClick={handleMonthlyExportShiftTime}
+                        className="group relative px-4 py-3 font-semibold text-white rounded-xl bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 focus:ring-4 focus:ring-purple-200 focus:outline-none shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 ease-out"
+                    >
+                        <span className="relative z-10 flex items-center gap-2">
+                            <span className="text-lg">📅</span>
+                            Monthly Shift Report
+                        </span>
+                    </button>
+                )}
+                {/* Monitor Shift Not Complete Button */}
+                {canBtn('breaks.monitor_incomplete_shift', userRole === '1') && (
+                    <button
+                        onClick={fetchEmpNotCompleteShift}
+                        className="group relative px-4 py-3 font-semibold text-slate-800 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 focus:ring-4 focus:ring-amber-200 focus:outline-none shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 ease-out"
+                    >
+                        <span className="relative z-10 flex items-center gap-2">
+                            <span className="text-lg">⚠️</span>
+                            {showNotcompleteShift ? 'Collapse' : 'Monitor Shift Not Complete'}
+                        </span>
+                        <div className="absolute inset-0 bg-gradient-to-r from-amber-300 to-amber-400 rounded-xl opacity-0 group-hover:opacity-30 transition-opacity duration-300"></div>
+                    </button>
+                )}
 
+                {/* Monthly Employee Punches Link */}
+                {canBtn('breaks.monthly_punches', userRole === '1') && (
+                    <a
+                        href="/monthly-punches"
+                        className="group relative px-4 py-3 font-semibold text-blue-700 bg-white rounded-xl border-2 border-blue-200 hover:border-blue-300 hover:bg-blue-50 focus:ring-4 focus:ring-blue-100 focus:outline-none shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 ease-out"
+                    >
+                        <span className="relative z-10 flex items-center gap-2">
+                            <span className="text-lg">📅</span>
+                            Monthly Employee Punches
+                        </span>
+                        <div className="absolute inset-0 bg-gradient-to-r from-blue-50 to-blue-100 rounded-xl opacity-0 group-hover:opacity-50 transition-opacity duration-300"></div>
+                    </a>
+                )}
 
-                        {/* Monthly Employee Punches Link */}
-                        <a
-                            href="/monthly-punches"
-                            className="group relative px-4 py-3 font-semibold text-blue-700 bg-white rounded-xl border-2 border-blue-200 hover:border-blue-300 hover:bg-blue-50 focus:ring-4 focus:ring-blue-100 focus:outline-none shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 ease-out"
-                        >
-                            <span className="relative z-10 flex items-center gap-2">
-                                <span className="text-lg">📅</span>
-                                Monthly Employee Punches
-                            </span>
-                            <div className="absolute inset-0 bg-gradient-to-r from-blue-50 to-blue-100 rounded-xl opacity-0 group-hover:opacity-50 transition-opacity duration-300"></div>
-                        </a>
-
-                        {/* Today's Employees Punches Link */}
-                        <a
-                            href="/date-wise-status"
-                            className="group relative px-4 py-3 font-semibold text-indigo-700 bg-white rounded-xl border-2 border-indigo-200 hover:border-indigo-300 hover:bg-indigo-50 focus:ring-4 focus:ring-indigo-100 focus:outline-none shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 ease-out"
-                        >
-                            <span className="relative z-10 flex items-center gap-2">
-                                <span className="text-lg">📊</span>
-                                Employees Punches
-                            </span>
-                            <div className="absolute inset-0 bg-gradient-to-r from-indigo-50 to-indigo-100 rounded-xl opacity-0 group-hover:opacity-50 transition-opacity duration-300"></div>
-                        </a>
-                    </>
+                {/* Today's Employees Punches Link */}
+                {canBtn('breaks.employees_punches', userRole === '1') && (
+                    <a
+                        href="/date-wise-status"
+                        className="group relative px-4 py-3 font-semibold text-indigo-700 bg-white rounded-xl border-2 border-indigo-200 hover:border-indigo-300 hover:bg-indigo-50 focus:ring-4 focus:ring-indigo-100 focus:outline-none shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-300 ease-out"
+                    >
+                        <span className="relative z-10 flex items-center gap-2">
+                            <span className="text-lg">📊</span>
+                            Employees Punches
+                        </span>
+                        <div className="absolute inset-0 bg-gradient-to-r from-indigo-50 to-indigo-100 rounded-xl opacity-0 group-hover:opacity-50 transition-opacity duration-300"></div>
+                    </a>
                 )}
             </div>
             {showExceedBreaks && (

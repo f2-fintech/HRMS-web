@@ -23,6 +23,7 @@ import {
 } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
 import SearchIcon from '@mui/icons-material/Search'
+import ModuleAccessButton from '@/components/access-control/ModuleAccessButton'
 import DialogTitle from '@mui/material/DialogTitle'
 import { useDispatch, useSelector } from 'react-redux'
 import { format } from 'date-fns'
@@ -477,6 +478,11 @@ const y = Number(year)
               }}
             >
               {/* ✅ Admin dropdown */}
+              <ModuleAccessButton
+                title='Leaves'
+                label='Access'
+                permissionKeys={['leaves.view_all', 'leaves.approve', 'leaves.delete']}
+              />
               {userRole === '1' && (
                 <TextField
                   select

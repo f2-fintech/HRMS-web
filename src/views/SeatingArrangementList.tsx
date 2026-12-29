@@ -25,6 +25,8 @@ import EditIcon from '@mui/icons-material/Edit'
 import SearchIcon from '@mui/icons-material/Search'
 import InputAdornment from '@mui/material/InputAdornment'
 import DeleteIcon from '@mui/icons-material/Delete'
+import ModuleAccessButton from '@/components/access-control/ModuleAccessButton'
+import { hasExplicitDeny } from '@/utility/permissions'
 import { useDispatch, useSelector } from 'react-redux'
 import {
     fetchSeatingArrangements,
@@ -245,9 +247,11 @@ export default function SeatingArrangementList() {
                         >
                             <EditIcon />
                         </IconButton>
-                        <IconButton color='error' onClick={() => handleDeleteConfirmation(params.row._id)}>
-                            <DeleteIcon />
-                        </IconButton>
+                        {!hasExplicitDeny('seating.delete') && (
+                            <IconButton color='error' onClick={() => handleDeleteConfirmation(params.row._id)}>
+                                <DeleteIcon />
+                            </IconButton>
+                        )}
                     </Box>
                 )
             })
@@ -350,17 +354,24 @@ export default function SeatingArrangementList() {
                                 </Button>
                             </Tooltip>
 
-                            <Tooltip title="Delete All" arrow>
-                                <Button
-                                    variant="contained"
-                                    color="error"
-                                    startIcon={<DeleteIcon />}
-                                    onClick={() => setDeleteAllDialogOpen(true)}
-                                    sx={{ borderRadius: '10rem' }}
-                                >
-                                    Delete All
-                                </Button>
-                            </Tooltip>
+                            {!hasExplicitDeny('seating.delete') && (
+                                <Tooltip title="Delete All" arrow>
+                                    <Button
+                                        variant="contained"
+                                        color="error"
+                                        startIcon={<DeleteIcon />}
+                                        onClick={() => setDeleteAllDialogOpen(true)}
+                                        sx={{ borderRadius: '10rem' }}
+                                    >
+                                        Delete All
+                                    </Button>
+                                </Tooltip>
+                            )}
+                            <ModuleAccessButton
+                                title='Seating'
+                                label='Access'
+                                permissionKeys={['seating.manage', 'seating.delete']}
+                            />
                         </Box>
                     )}
 

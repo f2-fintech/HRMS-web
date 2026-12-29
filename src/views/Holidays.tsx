@@ -30,6 +30,8 @@ import {
 } from '@mui/material';
 import SearchIcon from "@mui/icons-material/Search";
 import AddIcon from '@mui/icons-material/Add';
+import ModuleAccessButton from '@/components/access-control/ModuleAccessButton';
+import { hasExplicitAllow, hasExplicitDeny } from '@/utility/permissions';
 import DeleteIcon from '@mui/icons-material/Delete';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import { DriveFileRenameOutlineOutlined } from '@mui/icons-material';
@@ -261,13 +263,13 @@ export default function HolidayGrid() {
     const listUpcoming = Array.isArray(dataUpcoming?.holidays)
       ? dataUpcoming.holidays
       : Array.isArray(dataUpcoming)
-      ? dataUpcoming
-      : [];
+        ? dataUpcoming
+        : [];
     const listPast = Array.isArray(dataPast?.holidays)
       ? dataPast.holidays
       : Array.isArray(dataPast)
-      ? dataPast
-      : [];
+        ? dataPast
+        : [];
 
     const seen = new Set<string>();
     const allHolidays: any[] = [];
@@ -356,8 +358,8 @@ export default function HolidayGrid() {
           const attList = Array.isArray(attJson?.attendances)
             ? attJson.attendances
             : Array.isArray(attJson)
-            ? attJson
-            : [];
+              ? attJson
+              : [];
           for (const item of attList) {
             const dStr = toLocalYMD(item?.date);
             if (!holidayDateSet.has(dStr)) continue;
@@ -768,7 +770,7 @@ export default function HolidayGrid() {
     }
 
     // Add action column if user has permission
-    if (userRole === '1') {
+    if (!hasExplicitDeny('holidays.manage') && (hasExplicitAllow('holidays.manage') || userRole === '1')) {
       baseColumns.push({
         field: 'edit',
         headerName: 'Action',
@@ -792,20 +794,22 @@ export default function HolidayGrid() {
             >
               <DriveFileRenameOutlineOutlined fontSize={isMobile ? "small" : "medium"} />
             </Button>
-            <Button
-              color="error"
-              variant="contained"
-              onClick={() => handleHolidayDeleteClick(_id)}
-              sx={{
-                minWidth: isMobile ? '40px' : '50px',
-                padding: isMobile ? '4px 8px' : '6px 16px',
-                marginLeft: 1,
-                transition: 'all 0.3s ease',
-                '&:hover': { transform: 'scale(1.05)' },
-              }}
-            >
-              <DeleteIcon fontSize={isMobile ? "small" : "medium"} />
-            </Button>
+            {!hasExplicitDeny('holidays.delete') && (
+              <Button
+                color="error"
+                variant="contained"
+                onClick={() => handleHolidayDeleteClick(_id)}
+                sx={{
+                  minWidth: isMobile ? '40px' : '50px',
+                  padding: isMobile ? '4px 8px' : '6px 16px',
+                  marginLeft: 1,
+                  transition: 'all 0.3s ease',
+                  '&:hover': { transform: 'scale(1.05)' },
+                }}
+              >
+                <DeleteIcon fontSize={isMobile ? "small" : "medium"} />
+              </Button>
+            )}
           </Box>
         ),
       });
@@ -887,130 +891,130 @@ export default function HolidayGrid() {
     },
   });
 
-      // Custom empty overlay for DataGrid
-      const NoRowsOverlay = () => (
-        <Box sx={{ p: 4, textAlign: 'center' }}>
-          <Typography variant="subtitle1" sx={{ color: settings.mode === 'dark' ? '#ddd' : '#555' }}>
-            No holidays found
-          </Typography>
-        </Box>
-      );
+  // Custom empty overlay for DataGrid
+  const NoRowsOverlay = () => (
+    <Box sx={{ p: 4, textAlign: 'center' }}>
+      <Typography variant="subtitle1" sx={{ color: settings.mode === 'dark' ? '#ddd' : '#555' }}>
+        No holidays found
+      </Typography>
+    </Box>
+  );
 
-      const filteredEmpHolRows = empHolRows.filter((r) => {
-        if (empHolFilterHoliday !== 'ALL' && r.holidayName !== empHolFilterHoliday) return false;
-        if (empHolFilterStatus === 'APPLIED_ONLY') {
-          const hasAttLeave = typeof r.attendanceUnit === 'number' && r.attendanceUnit > 0;
-          const hasApplied = (r.leaveStatus || '').toLowerCase() !== 'not applied';
-          if (!hasAttLeave && !hasApplied) return false;
-        } else if (empHolFilterStatus !== 'ALL') {
-          const st = (r.leaveStatus || '').toLowerCase();
-          if (empHolFilterStatus === 'Not Applied' && st !== 'not applied') return false;
-          if (empHolFilterStatus !== 'Not Applied' && !st.includes(empHolFilterStatus.toLowerCase())) return false;
-        }
-        if (empHolKeyword.trim()) {
-          const q = empHolKeyword.toLowerCase();
-          return (
-            (r.employeeName || '').toLowerCase().includes(q) ||
-            (r.employeeCode || '').toLowerCase().includes(q) ||
-            (r.department || '').toLowerCase().includes(q) ||
-            (r.designation || '').toLowerCase().includes(q) ||
-            (r.holidayName || '').toLowerCase().includes(q) ||
-            (r.attendanceStatus || '').toLowerCase().includes(q) ||
-            (r.leaveType || '').toLowerCase().includes(q)
-          );
-        }
-        return true;
-      });
-
-      const filteredMatrixRows = empHolMatrixRows.filter((r) => {
-        const nm = String(r.Name || '').trim();
-        if (empHolLetter !== 'ALL' && !nm.toUpperCase().startsWith(empHolLetter)) return false;
-        if (empHolKeyword.trim()) {
-          const q = empHolKeyword.toLowerCase();
-          return (
-            nm.toLowerCase().includes(q) ||
-            String(r['Emp Code'] || '').toLowerCase().includes(q) ||
-            String(r.Department || '').toLowerCase().includes(q) ||
-            String(r.Location || '').toLowerCase().includes(q)
-          );
-        }
-        return true;
-      });
-
-      const getMatrixSummaryColumns = (): GridColDef[] => [
-        { field: 'Name', headerName: 'Employee Name (A-Z)', minWidth: 180, flex: 1.2, headerClassName: 'super-app-theme--header' },
-        {
-          field: 'Total Holiday Taken',
-          headerName: 'Total Taken',
-          minWidth: 115,
-          headerClassName: 'super-app-theme--header',
-          renderCell: (params) => (
-            <Chip
-              label={params.value ?? 0}
-              color="primary"
-              size="small"
-              sx={{ fontWeight: 700, minWidth: 44 }}
-            />
-          ),
-        },
-        { field: 'Allowed Holiday', headerName: 'Allowed', minWidth: 90, headerClassName: 'super-app-theme--header' },
-        {
-          field: 'Balance / Excess',
-          headerName: 'Balance / Excess',
-          minWidth: 135,
-          headerClassName: 'super-app-theme--header',
-          renderCell: (params) => {
-            const val = String(params.value || '');
-            const isExcess = val.toLowerCase().includes('excess');
-            return (
-              <Chip
-                label={val}
-                color={isExcess ? 'error' : 'success'}
-                size="small"
-                variant="outlined"
-              />
-            );
-          },
-        },
-        { field: 'DOJ', headerName: 'DOJ', minWidth: 110, headerClassName: 'super-app-theme--header' },
-        { field: 'Emp Code', headerName: 'Emp Code', minWidth: 110, headerClassName: 'super-app-theme--header' },
-        { field: 'Department', headerName: 'Department', minWidth: 130, headerClassName: 'super-app-theme--header' },
-        ...empHolList.map((h): GridColDef => ({
-          field: h.title || h.dateKey,
-          headerName: h.title || h.dateKey,
-          minWidth: 115,
-          headerClassName: 'super-app-theme--header',
-        })),
-      ];
-
-      const getEmployeeHolidayColumns = (): GridColDef[] => [
-        { field: 'holidayName', headerName: 'Holiday Name', flex: 1.1, minWidth: 150, headerClassName: 'super-app-theme--header' },
-        { field: 'holidayDate', headerName: 'Date', flex: 0.8, minWidth: 105, headerClassName: 'super-app-theme--header' },
-        { field: 'employeeName', headerName: 'Employee Name', flex: 1.2, minWidth: 160, headerClassName: 'super-app-theme--header' },
-        { field: 'employeeCode', headerName: 'Emp Code', flex: 0.7, minWidth: 100, headerClassName: 'super-app-theme--header' },
-        { field: 'attendanceStatus', headerName: 'Attendance', flex: 0.9, minWidth: 115, headerClassName: 'super-app-theme--header' },
-        { field: 'attendanceUnit', headerName: 'Unit', flex: 0.5, minWidth: 70, headerClassName: 'super-app-theme--header' },
-        { field: 'punchIn', headerName: 'Punch In', flex: 0.7, minWidth: 90, headerClassName: 'super-app-theme--header' },
-        { field: 'leaveType', headerName: 'Leave Type', flex: 0.8, minWidth: 100, headerClassName: 'super-app-theme--header' },
-        {
-          field: 'leaveStatus',
-          headerName: 'Leave Status',
-          flex: 0.9,
-          minWidth: 130,
-          headerClassName: 'super-app-theme--header',
-          renderCell: (params) => {
-            const val = String(params.value || 'Not Applied');
-            const lower = val.toLowerCase();
-            let color: 'success' | 'warning' | 'error' | 'default' = 'default';
-            if (lower.includes('approv')) color = 'success';
-            else if (lower.includes('pend')) color = 'warning';
-            else if (lower.includes('reject')) color = 'error';
-            return <Chip label={val} color={color} size="small" variant={color === 'default' ? 'outlined' : 'filled'} />;
-          },
-        },
-      ];
-
+  const filteredEmpHolRows = empHolRows.filter((r) => {
+    if (empHolFilterHoliday !== 'ALL' && r.holidayName !== empHolFilterHoliday) return false;
+    if (empHolFilterStatus === 'APPLIED_ONLY') {
+      const hasAttLeave = typeof r.attendanceUnit === 'number' && r.attendanceUnit > 0;
+      const hasApplied = (r.leaveStatus || '').toLowerCase() !== 'not applied';
+      if (!hasAttLeave && !hasApplied) return false;
+    } else if (empHolFilterStatus !== 'ALL') {
+      const st = (r.leaveStatus || '').toLowerCase();
+      if (empHolFilterStatus === 'Not Applied' && st !== 'not applied') return false;
+      if (empHolFilterStatus !== 'Not Applied' && !st.includes(empHolFilterStatus.toLowerCase())) return false;
+    }
+    if (empHolKeyword.trim()) {
+      const q = empHolKeyword.toLowerCase();
       return (
+        (r.employeeName || '').toLowerCase().includes(q) ||
+        (r.employeeCode || '').toLowerCase().includes(q) ||
+        (r.department || '').toLowerCase().includes(q) ||
+        (r.designation || '').toLowerCase().includes(q) ||
+        (r.holidayName || '').toLowerCase().includes(q) ||
+        (r.attendanceStatus || '').toLowerCase().includes(q) ||
+        (r.leaveType || '').toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  const filteredMatrixRows = empHolMatrixRows.filter((r) => {
+    const nm = String(r.Name || '').trim();
+    if (empHolLetter !== 'ALL' && !nm.toUpperCase().startsWith(empHolLetter)) return false;
+    if (empHolKeyword.trim()) {
+      const q = empHolKeyword.toLowerCase();
+      return (
+        nm.toLowerCase().includes(q) ||
+        String(r['Emp Code'] || '').toLowerCase().includes(q) ||
+        String(r.Department || '').toLowerCase().includes(q) ||
+        String(r.Location || '').toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  const getMatrixSummaryColumns = (): GridColDef[] => [
+    { field: 'Name', headerName: 'Employee Name (A-Z)', minWidth: 180, flex: 1.2, headerClassName: 'super-app-theme--header' },
+    {
+      field: 'Total Holiday Taken',
+      headerName: 'Total Taken',
+      minWidth: 115,
+      headerClassName: 'super-app-theme--header',
+      renderCell: (params) => (
+        <Chip
+          label={params.value ?? 0}
+          color="primary"
+          size="small"
+          sx={{ fontWeight: 700, minWidth: 44 }}
+        />
+      ),
+    },
+    { field: 'Allowed Holiday', headerName: 'Allowed', minWidth: 90, headerClassName: 'super-app-theme--header' },
+    {
+      field: 'Balance / Excess',
+      headerName: 'Balance / Excess',
+      minWidth: 135,
+      headerClassName: 'super-app-theme--header',
+      renderCell: (params) => {
+        const val = String(params.value || '');
+        const isExcess = val.toLowerCase().includes('excess');
+        return (
+          <Chip
+            label={val}
+            color={isExcess ? 'error' : 'success'}
+            size="small"
+            variant="outlined"
+          />
+        );
+      },
+    },
+    { field: 'DOJ', headerName: 'DOJ', minWidth: 110, headerClassName: 'super-app-theme--header' },
+    { field: 'Emp Code', headerName: 'Emp Code', minWidth: 110, headerClassName: 'super-app-theme--header' },
+    { field: 'Department', headerName: 'Department', minWidth: 130, headerClassName: 'super-app-theme--header' },
+    ...empHolList.map((h): GridColDef => ({
+      field: h.title || h.dateKey,
+      headerName: h.title || h.dateKey,
+      minWidth: 115,
+      headerClassName: 'super-app-theme--header',
+    })),
+  ];
+
+  const getEmployeeHolidayColumns = (): GridColDef[] => [
+    { field: 'holidayName', headerName: 'Holiday Name', flex: 1.1, minWidth: 150, headerClassName: 'super-app-theme--header' },
+    { field: 'holidayDate', headerName: 'Date', flex: 0.8, minWidth: 105, headerClassName: 'super-app-theme--header' },
+    { field: 'employeeName', headerName: 'Employee Name', flex: 1.2, minWidth: 160, headerClassName: 'super-app-theme--header' },
+    { field: 'employeeCode', headerName: 'Emp Code', flex: 0.7, minWidth: 100, headerClassName: 'super-app-theme--header' },
+    { field: 'attendanceStatus', headerName: 'Attendance', flex: 0.9, minWidth: 115, headerClassName: 'super-app-theme--header' },
+    { field: 'attendanceUnit', headerName: 'Unit', flex: 0.5, minWidth: 70, headerClassName: 'super-app-theme--header' },
+    { field: 'punchIn', headerName: 'Punch In', flex: 0.7, minWidth: 90, headerClassName: 'super-app-theme--header' },
+    { field: 'leaveType', headerName: 'Leave Type', flex: 0.8, minWidth: 100, headerClassName: 'super-app-theme--header' },
+    {
+      field: 'leaveStatus',
+      headerName: 'Leave Status',
+      flex: 0.9,
+      minWidth: 130,
+      headerClassName: 'super-app-theme--header',
+      renderCell: (params) => {
+        const val = String(params.value || 'Not Applied');
+        const lower = val.toLowerCase();
+        let color: 'success' | 'warning' | 'error' | 'default' = 'default';
+        if (lower.includes('approv')) color = 'success';
+        else if (lower.includes('pend')) color = 'warning';
+        else if (lower.includes('reject')) color = 'error';
+        return <Chip label={val} color={color} size="small" variant={color === 'default' ? 'outlined' : 'filled'} />;
+      },
+    },
+  ];
+
+  return (
     <ThemeProvider theme={responsiveTheme}>
       <Container maxWidth={false} disableGutters sx={{
         backgroundColor: settings.mode === 'dark' ? '#121212' : '#f4f6f9',
@@ -1100,8 +1104,13 @@ export default function HolidayGrid() {
               <Chip label={`Showing: ${activeTab === 'upcoming' ? (filteredHoliday.length > 0 ? filteredHoliday.length : holidays.length) : activeTab === 'past' ? (filteredPastHoliday.length > 0 ? filteredPastHoliday.length : pastHolidays.length) : empHolViewMode === 'summary' ? filteredMatrixRows.length : filteredEmpHolRows.length}`} />
             </Box>
           </Box>
-          <Box display="flex" gap={1.5} flexWrap="wrap" sx={{ alignSelf: isMobile ? 'stretch' : 'auto' }}>
-            {userRole === '1' && (
+          <Box display="flex" gap={1.5} flexWrap="wrap" alignItems="center" sx={{ alignSelf: isMobile ? 'stretch' : 'auto' }}>
+            <ModuleAccessButton
+              title="Holidays"
+              label="Access"
+              permissionKeys={['holidays.manage', 'holidays.export', 'holidays.delete']}
+            />
+            {!hasExplicitDeny('holidays.export') && (hasExplicitAllow('holidays.export') || userRole === '1') && (
               <Button
                 variant="contained"
                 startIcon={exporting ? <CircularProgress size={18} color="inherit" /> : <FileDownloadIcon />}
@@ -1119,7 +1128,7 @@ export default function HolidayGrid() {
                 {exporting ? 'Exporting...' : `Export ${empHolYear} Holidays (Excel)`}
               </Button>
             )}
-            {userRole === '1' && activeTab === 'upcoming' && (
+            {!hasExplicitDeny('holidays.manage') && (hasExplicitAllow('holidays.manage') || userRole === '1') && activeTab === 'upcoming' && (
               <Button variant="contained" startIcon={<AddIcon />} onClick={handleHolidayAddClick} sx={{
                 padding: isMobile ? '8px 12px' : '10px 20px',
                 fontSize: isMobile ? '0.85rem' : '1rem',

@@ -29,6 +29,8 @@ import RefreshIcon from '@mui/icons-material/Refresh'
 import EditIcon from '@mui/icons-material/Edit'
 import DeleteIcon from '@mui/icons-material/Delete'
 import CloseIcon from '@mui/icons-material/Close'
+import ModuleAccessButton from '@/components/access-control/ModuleAccessButton'
+import { hasExplicitDeny } from '@/utility/permissions'
 import { DataGrid, GridColDef } from '@mui/x-data-grid'
 import { toast, ToastContainer } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
@@ -680,7 +682,7 @@ const VisitorsPage = () => {
                     )}
 
                     {/* Delete - Admin only */}
-                    {isAdmin && (
+                    {isAdmin && !hasExplicitDeny('visitors.delete') && (
                         <Tooltip title='Delete'>
                             <IconButton
                                 size='small'
@@ -970,6 +972,12 @@ const VisitorsPage = () => {
                             >
                                 Add visitor
                             </Button>
+                            <ModuleAccessButton
+                                title='Visitors'
+                                label='Access'
+                                permissionKeys={['visitors.view_all', 'visitors.delete']}
+                                sx={{ borderRadius: '8px', py: 1 }}
+                            />
                         </Stack>
                     </Stack>
                 </Stack>
@@ -1007,7 +1015,7 @@ const VisitorsPage = () => {
                             value={date}
                             onChange={event => setDate(event.target.value)}
                             InputLabelProps={{ shrink: true }}
-                            sx={{ width: 165, ...fieldSx ,zIndex:0}}
+                            sx={{ width: 165, ...fieldSx, zIndex: 0 }}
                         />
                         {date && (
                             <Button

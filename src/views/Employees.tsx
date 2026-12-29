@@ -9,6 +9,7 @@ import { Avatar, Box, Grid, Typography, TextField, Button, Dialog, DialogTitle, 
 import FormControl from '@mui/material/FormControl'
 import AddIcon from '@mui/icons-material/Add'
 import EventBusyIcon from '@mui/icons-material/EventBusy'
+import ModuleAccessButton from '@/components/access-control/ModuleAccessButton'
 
 import { toast, ToastContainer } from 'react-toastify'
 
@@ -45,7 +46,7 @@ export default function EmployeeGrid() {
   const [filterLoading, setFilterLoading] = useState(false)
   const [currentUserId, setCurrentUserId] = useState('')
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
-  const [deleteLeavingDate, setDeleteLeavingDate] = useState<string>(() => new Date().toISOString().slice(0, 10))
+  const [deleteLeavingDate, setDeleteLeavingDate] = useState<string>('')
   const [deleting, setDeleting] = useState(false)
 
   const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
@@ -123,7 +124,7 @@ export default function EmployeeGrid() {
 
   const handleDelete = (id: string) => {
     setDeleteTargetId(id)
-    setDeleteLeavingDate(new Date().toISOString().slice(0, 10))
+    setDeleteLeavingDate('')
   }
 
   const handleCloseDeleteDialog = () => {
@@ -676,7 +677,7 @@ export default function EmployeeGrid() {
                   <TextField
                     fullWidth
                     size='small'
-                    label='Date of Leaving'
+                    label='Date of Leaving (Optional)'
                     type='date'
                     value={deleteLeavingDate}
                     onChange={e => setDeleteLeavingDate(e.target.value)}
@@ -685,8 +686,8 @@ export default function EmployeeGrid() {
                       isDateBeforeJoining
                         ? 'Date of leaving cannot be earlier than joining date.'
                         : minDate
-                          ? `Must be on or after ${minDate}`
-                          : undefined
+                          ? `Leave blank to auto-use last punch date (must be on or after ${minDate})`
+                          : 'Leave blank to auto-use last punch date.'
                     }
                     inputProps={minDate ? { min: minDate } : undefined}
                     InputLabelProps={{ shrink: true }}
@@ -811,6 +812,18 @@ export default function EmployeeGrid() {
                 Ex Employees
               </Button>
             )}
+            <ModuleAccessButton
+              title='Employees'
+              label='Access'
+              permissionKeys={[
+                'employees.view',
+                'employees.create',
+                'employees.edit',
+                'employees.delete',
+                'employees.restore',
+                'employees.export'
+              ]}
+            />
           </Box>
         </Box>
 

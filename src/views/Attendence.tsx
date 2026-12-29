@@ -25,6 +25,8 @@ import {
   Backdrop
 } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
+import ModuleAccessButton from '@/components/access-control/ModuleAccessButton'
+import { hasExplicitAllow, hasExplicitDeny, syncMyPermissions } from '@/utility/permissions'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import CancelIcon from '@mui/icons-material/Cancel'
 import SearchIcon from '@mui/icons-material/Search'
@@ -92,6 +94,36 @@ export default function AttendanceGrid() {
   const [error, setError] = useState<string | null>(null)
 
   const [exportDate, setExportDate] = useState<Dayjs>(dayjs())
+  const [permUser, setPermUser] = useState<any>(() => {
+    if (typeof window === 'undefined') return {}
+    try {
+      return JSON.parse(localStorage.getItem('user') || '{}')
+    } catch {
+      return {}
+    }
+  })
+
+  useEffect(() => {
+    syncMyPermissions().then(perms => {
+      if (perms) {
+        try {
+          setPermUser(JSON.parse(localStorage.getItem('user') || '{}'))
+        } catch {
+          // ignore
+        }
+      }
+    })
+  }, [])
+
+  const canAtt = (key: string, defaultAllowed: boolean) =>
+    !hasExplicitDeny(key, permUser) && (hasExplicitAllow(key, permUser) || defaultAllowed)
+  const canViewAllAttendance = canAtt('attendance.view_all', userRole === '1')
+  const canAddAttendance = canAtt('attendance.add', userRole === '1')
+  const canViewActivity = canAtt('attendance.activity', userRole === '1')
+  const canExportMonthly = canAtt('attendance.export_monthly', userRole === '1')
+  const canExportYearly = canAtt('attendance.export_yearly', userRole === '1')
+  const canExportDatewise = canAtt('attendance.export_datewise', userRole === '1')
+  const canAnyExport = canExportMonthly || canExportYearly || canExportDatewise
 
   const isMediumScreen = useMediaQuery(theme.breakpoints.down('md'))
 
@@ -668,7 +700,7 @@ const handleExportYearlyAttendance = async () => {
           </DialogContent>
         </Dialog>
 
-        {userRole === '1' && <EmployeeStatsWithBlinkingStatus />}
+        {canViewAllAttendance && <EmployeeStatsWithBlinkingStatus />}
 
         <Box mb={2}>
           <Grid container spacing={2} alignItems='center'>
@@ -681,63 +713,79 @@ const handleExportYearlyAttendance = async () => {
               </Typography>
             </Grid>
 
-            {userRole === '1' && (
-              <>
-                <Grid item xs={12} md={3}>
-                  <LocalizationProvider dateAdapter={AdapterDayjs}>
-                    <DatePicker
-                      views={['month', 'year']} // Allows selecting both month and year
-                      label='Select Month and Year'
-                      value={dayjs(new Date(year, month - 1))} // Bind current month and year
-                      onChange={newDate => {
-                        if (newDate) {
-                          setMonth(newDate.month() + 1); // Update month state
-                          setYear(newDate.year()); // Update year state
-                        }
-                      }}
-                      sx={{
-                        width: '100%',  // Ensure it takes full width of its container
-                        maxWidth: '220px',  // Limit maximum width
-                      }}
-                    />
-                  </LocalizationProvider>
-                </Grid>
-
-                <Grid item xs={12} md={5} display="flex" justifyContent="flex-end" alignItems="center" gap={1.5}>
-                  <Button
-                    style={{
-                      borderRadius: 100,
-                      padding: '10px 20px',
-                      fontWeight: 'bold',
-                      whiteSpace: 'nowrap',
+            {canViewAllAttendance && (
+              <Grid item xs={12} md={3}>
+                <LocalizationProvider dateAdapter={AdapterDayjs}>
+                  <DatePicker
+                    views={['month', 'year']} // Allows selecting both month and year
+                    label='Select Month and Year'
+                    value={dayjs(new Date(year, month - 1))} // Bind current month and year
+                    onChange={newDate => {
+                      if (newDate) {
+                        setMonth(newDate.month() + 1); // Update month state
+                        setYear(newDate.year()); // Update year state
+                      }
                     }}
-                    variant='contained'
-                    color='primary'
-                    href='/attendance-activity'
-                  >
-                    Attendance Activity
-                  </Button>
-
-                  <Button
-                    style={{
-                      borderRadius: 100,
-                      backgroundImage: '#071393',
-                      padding: '10px 20px',
-                      whiteSpace: 'nowrap',
+                    sx={{
+                      width: '100%',  // Ensure it takes full width of its container
+                      maxWidth: '220px',  // Limit maximum width
                     }}
-                    variant='contained'
-                    color='warning'
-                    startIcon={<AddIcon />}
-                    onClick={handleAttendanceAddClick}
-                  >
-                    Add Attendance
-                  </Button>
-                </Grid>
-              </>
+                  />
+                </LocalizationProvider>
+              </Grid>
             )}
+
+            <Grid item xs={12} md={canViewAllAttendance ? 5 : 8} display="flex" justifyContent="flex-end" alignItems="center" flexWrap="wrap" gap={1.5}>
+              <ModuleAccessButton
+                title='Attendance'
+                label='Access'
+                permissionKeys={[
+                  'attendance.view_all',
+                  'attendance.activity',
+                  'attendance.add',
+                  'attendance.export_monthly',
+                  'attendance.export_yearly',
+                  'attendance.export_datewise',
+                  'attendance.delete'
+                ]}
+              />
+
+              {canViewActivity && (
+                <Button
+                  style={{
+                    borderRadius: 100,
+                    padding: '10px 20px',
+                    fontWeight: 'bold',
+                    whiteSpace: 'nowrap',
+                  }}
+                  variant='contained'
+                  color='primary'
+                  href='/attendance-activity'
+                >
+                  Attendance Activity
+                </Button>
+              )}
+
+              {canAddAttendance && (
+                <Button
+                  style={{
+                    borderRadius: 100,
+                    backgroundImage: '#071393',
+                    padding: '10px 20px',
+                    whiteSpace: 'nowrap',
+                  }}
+                  variant='contained'
+                  color='warning'
+                  startIcon={<AddIcon />}
+                  onClick={handleAttendanceAddClick}
+                >
+                  Add Attendance
+                </Button>
+              )}
+            </Grid>
           </Grid>
         </Box>
-        {userRole === '1' && (
+        {(canViewAllAttendance || canAnyExport) && (
           <Grid container spacing={2} alignItems='center' mb={2}>
             {/* Employee Name Text Field */}
             <Grid item xs={12} md={4}>
@@ -791,6 +839,7 @@ const handleExportYearlyAttendance = async () => {
     overflowX: 'auto',
   }}
 >
+  {canExportMonthly && (
   <Button
     sx={{
       whiteSpace: 'nowrap',
@@ -820,7 +869,9 @@ const handleExportYearlyAttendance = async () => {
   >
     Monthly Leave
   </Button>
+  )}
 
+  {canExportYearly && (
   <Button
     sx={{
       whiteSpace: 'nowrap',
@@ -851,8 +902,10 @@ const handleExportYearlyAttendance = async () => {
   >
     Yearly Leave
   </Button>
+  )}
 
   {/* ✅ NEW: Date-wise leave export button */}
+  {canExportDatewise && (
   <Button
     sx={{
       whiteSpace: 'nowrap',
@@ -882,6 +935,7 @@ const handleExportYearlyAttendance = async () => {
   >
     Datewise Leave
   </Button>
+  )}
 </Grid>
           </Grid>
         )}
@@ -903,7 +957,7 @@ const handleExportYearlyAttendance = async () => {
             <Loader />
           </Backdrop>
         )}
-        {userRole === '1' ? (
+        {canViewAllAttendance ? (
           <Box sx={{ width: '100%', padding: 2 }}>
             {loading ? (
               <Backdrop

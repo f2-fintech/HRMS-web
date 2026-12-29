@@ -4,6 +4,7 @@ import React from 'react';
 import { Grid, Card, CardContent, Chip, Typography, Stack, Box, Tooltip, IconButton } from '@mui/material';
 import { MoreVert } from '@mui/icons-material';
 import { Break } from '@/redux/features/breaksheets/breaksSlice';
+import { hasExplicitAllow, hasExplicitDeny } from '@/utility/permissions';
 
 interface BreakListProps {
     filteredBreaks: Break[];
@@ -22,7 +23,11 @@ const BreakList: React.FC<BreakListProps> = ({ filteredBreaks, userRole, handleE
     ];
 
     const currentUser = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('user') || '{}') : {};
-    const canEditBreak = String(userRole) === '6' || ALLOWED_BREAK_EDIT_IDS.includes(String(currentUser?.id));
+    const canEditBreak =
+        !hasExplicitDeny('breaks.edit', currentUser) &&
+        (hasExplicitAllow('breaks.edit', currentUser) ||
+            String(userRole) === '6' ||
+            ALLOWED_BREAK_EDIT_IDS.includes(String(currentUser?.id)));
 
     return (
         <Grid container spacing={2}>

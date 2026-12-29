@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 
 import {
   Card,
-  
+
   CardContent,
   Box,
   IconButton,
@@ -31,6 +31,7 @@ import Loader from '../loader/loader'
 import { useSettings } from '@core/hooks/useSettings'
 import { calculateTenure, formatDisplayDate, resolveExEmployeeLeavingDate } from '@/utility/exEmployeeDate'
 import type { LeavingDateSource } from '@/utility/exEmployeeDate'
+import { hasExplicitAllow, hasExplicitDeny, syncMyPermissions } from '@/utility/permissions'
 import 'react-toastify/dist/ReactToastify.css'
 
 const StyledCard = styled(Card)(({ theme, mode }) => ({
@@ -109,12 +110,23 @@ const EmployeeCard = ({
 }) => {
   const [anchorEl, setAnchorEl] = useState(null)
   const [userRole, setUserRole] = useState('')
+  const [currentUserObj, setCurrentUserObj] = useState<any>({})
   const [loading, setLoading] = useState(false)
   const router = useRouter();
   const editRoles = [1, 6];
   const deleteRoles = [1];
 
   const { settings } = useSettings()
+
+  const canEditEmployee =
+    !hasExplicitDeny('employees.edit', currentUserObj) &&
+    (hasExplicitAllow('employees.edit', currentUserObj) || editRoles.includes(Number(userRole)));
+  const canDeleteEmployee =
+    !hasExplicitDeny('employees.delete', currentUserObj) &&
+    (hasExplicitAllow('employees.delete', currentUserObj) || deleteRoles.includes(Number(userRole)));
+  const canRestoreEmployee =
+    !hasExplicitDeny('employees.restore', currentUserObj) &&
+    (hasExplicitAllow('employees.restore', currentUserObj) || deleteRoles.includes(Number(userRole)));
 
   // 1. Get Designation (Checks nested object first for new data, falls back to old string)
   const designationDisplay = employee.designation_id?.title || employee.designation || 'N/A';
@@ -129,11 +141,16 @@ const EmployeeCard = ({
   }
 
   useEffect(() => {
-    if (userRole === '') {
-      const user = JSON.parse(localStorage.getItem('user') || '{}')
-
-      setUserRole(user.role)
-    }
+    const user = JSON.parse(localStorage.getItem('user') || '{}')
+    setCurrentUserObj(user)
+    if (userRole === '') setUserRole(user.role)
+    syncMyPermissions().then(perms => {
+      if (perms) {
+        const refreshed = JSON.parse(localStorage.getItem('user') || '{}')
+        setCurrentUserObj(refreshed)
+        if (refreshed?.role !== undefined) setUserRole(refreshed.role)
+      }
+    })
   }, [userRole])
 
   const getEmployeeStatusColor = status => {
@@ -200,7 +217,7 @@ const EmployeeCard = ({
     }
   }
 
-  
+
   const isOnField = ['FIELD', 'ON_FIELD', 'On Field'].includes(status)
 
   const handleCardClick = () => {
@@ -294,7 +311,7 @@ const EmployeeCard = ({
             </IconButton>
             <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={handleMenuClose}>
               {/* Edit */}
-              {editRoles.includes(Number(userRole)) && !deletedEmployee && (
+              {canEditEmployee && !deletedEmployee && (
                 <MenuItem
                   onClick={e => {
                     e.stopPropagation()
@@ -308,7 +325,7 @@ const EmployeeCard = ({
               )}
 
               {/* Delete / Restore */}
-              {deleteRoles.includes(Number(userRole)) && (
+              {(deletedEmployee ? canRestoreEmployee : canDeleteEmployee) && (
                 <MenuItem
                   onClick={e => {
                     e.stopPropagation()
@@ -424,14 +441,14 @@ const EmployeeCard = ({
                 sx={
                   deletedEmployee
                     ? {
-                        width: 88,
-                        height: 88,
-                        fontSize: '1.6rem',
-                        fontWeight: 700,
-                        bgcolor: settings.mode === 'dark' ? '#3f3f46' : '#fee2e2',
-                        color: settings.mode === 'dark' ? '#f8fafc' : '#b91c1c',
-                        borderColor: settings.mode === 'dark' ? 'rgba(248,113,113,0.4)' : 'rgba(239,68,68,0.28)'
-                      }
+                      width: 88,
+                      height: 88,
+                      fontSize: '1.6rem',
+                      fontWeight: 700,
+                      bgcolor: settings.mode === 'dark' ? '#3f3f46' : '#fee2e2',
+                      color: settings.mode === 'dark' ? '#f8fafc' : '#b91c1c',
+                      borderColor: settings.mode === 'dark' ? 'rgba(248,113,113,0.4)' : 'rgba(239,68,68,0.28)'
+                    }
                     : undefined
                 }
                 onClick={e => {
@@ -486,21 +503,21 @@ const EmployeeCard = ({
                 sx={
                   deletedEmployee
                     ? {
-                        fontSize: '0.78rem',
-                        px: 1.25,
-                        py: 0.6,
-                        width: '100%',
-                        borderRadius: 2,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 0.75,
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        wordBreak: 'normal',
-                        backgroundColor: settings.mode === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.04)'
-                      }
+                      fontSize: '0.78rem',
+                      px: 1.25,
+                      py: 0.6,
+                      width: '100%',
+                      borderRadius: 2,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 0.75,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      wordBreak: 'normal',
+                      backgroundColor: settings.mode === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.04)'
+                    }
                     : undefined
                 }
               >
