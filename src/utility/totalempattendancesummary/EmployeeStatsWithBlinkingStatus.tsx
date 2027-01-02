@@ -10,7 +10,8 @@ import {
   DialogTitle,
   IconButton,
   Collapse,
-  CircularProgress
+  CircularProgress,
+  TextField
 } from '@mui/material'
 import { styled, keyframes } from '@mui/material/styles'
 import PeopleAltIcon from '@mui/icons-material/PeopleAlt'
@@ -144,8 +145,8 @@ const ExpandButton = styled(IconButton)<{ expanded: boolean }>(({ expanded }) =>
 const EmployeeRow = styled(Box)({
   display: 'flex',
   alignItems: 'center',
-  gap: '14px',
-  padding: '10px 0',
+  gap: '10px',
+  padding: '8px 0',
   borderBottom: '1px solid #f1f3f9',
   '&:last-child': {
     borderBottom: 'none',
@@ -247,7 +248,21 @@ const EmployeeAttendanceStatus: React.FC = () => {
   const [dialogTitle, setDialogTitle] = useState<string>('')
   const [accClicked, setAccClicked] = useState<boolean>(false)
 
-  const [punchMap, setPunchMap] = useState<Record<string, string>>({})
+  const todayYmd = dayjs().format('YYYY-MM-DD')
+  const [selectedDate, setSelectedDate] = useState<string>(todayYmd)
+  const [dialogQuery, setDialogQuery] = useState<
+    | { kind: 'status'; status: string; location?: string }
+    | { kind: 'notMarked' }
+    | { kind: 'category'; list: any[]; filterType?: 'present' | 'absent' | 'all' }
+    | null
+  >(null)
+
+  const [punchMap, setPunchMap] = useState<
+    Record<string, { punchIn: string | null; punchOut: string | null; isPunchedIn: boolean }>
+  >({})
+  const [breakMap, setBreakMap] = useState<
+    Record<string, { totalBreaks: number; totalBreakMinutes: number; isOnBreak: boolean; activeBreakType?: string }>
+  >({})
 
   let token: string | null = null
   let company_id: string | null = null
@@ -261,8 +276,78 @@ const EmployeeAttendanceStatus: React.FC = () => {
     token = localStorage.getItem('token')
   }
 
+  const fetchAttendanceForDate = async (
+    targetDate: string,
+    query: { kind: 'status'; status: string; location?: string } | { kind: 'notMarked' }
+  ) => {
+    const headers = {
+      Authorization: `Bearer ${token} ${company_id}`,
+      'Content-Type': 'application/json',
+    }
+
+    // Use existing fast endpoints for today
+    if (targetDate === todayYmd) {
+      if (query.kind === 'notMarked') {
+        const res = await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/attendence/not-marked-today`, { method: 'GET', headers })
+        const data = await res.json()
+        return Array.isArray(data) ? data : []
+      }
+      if (query.location) {
+        const res = await fetch(
+          `${process.env.NEXT_PUBLIC_APP_URL}/attendence/attendenceByStatus?status=${encodeURIComponent(query.status)}&location=${encodeURIComponent(query.location)}`,
+          { method: 'GET', headers }
+        )
+        const data = await res.json()
+        return Array.isArray(data) ? data : []
+      }
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_APP_URL}/attendence/byStatusOnly?status=${encodeURIComponent(query.status)}`,
+        { method: 'GET', headers }
+      )
+      const data = await res.json()
+      return Array.isArray(data) ? data : []
+    }
+
+    // Historical date: read from /attendence/get for that month/year and filter by exact date
+    const dObj = dayjs(targetDate)
+    const m = dObj.month() + 1
+    const y = dObj.year()
+    const locParam = query.kind === 'status' && query.location ? encodeURIComponent(query.location) : ''
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_APP_URL}/attendence/get?month=${m}&year=${y}&page=1&limit=10000&keyword=&location=${locParam}`,
+      { method: 'GET', headers }
+    )
+    const json = await res.json()
+    const allRows = Array.isArray(json?.attendances) ? json.attendances : Array.isArray(json) ? json : []
+    const dayRows = allRows.filter((row: any) => {
+      if (!row?.date) return false
+      return dayjs(row.date).format('YYYY-MM-DD') === targetDate
+    })
+
+    if (query.kind === 'notMarked') {
+      const markedIds = new Set(
+        dayRows.map((r: any) => String(typeof r?.employee === 'string' ? r.employee : r?.employee?._id || ''))
+      )
+      const allActive = [
+        ...(Array.isArray(employeeCounts.employeeList) ? employeeCounts.employeeList : []),
+        ...(Array.isArray(employeeCounts.internList) ? employeeCounts.internList : []),
+        ...(Array.isArray(employeeCounts.channelPartnerList) ? employeeCounts.channelPartnerList : []),
+      ]
+      return allActive.filter((emp: any) => emp?._id && !markedIds.has(String(emp._id)))
+    }
+
+    const wantedStatus = query.status.toLowerCase()
+    return dayRows.filter((r: any) => {
+      const st = String(r?.status || '').toLowerCase()
+      if (wantedStatus === 'present') return st === 'present' || st.includes('wfh') || st.includes('field')
+      return st === wantedStatus
+    })
+  }
+
   const handleOpenList = (title: string, list: any[], filterType?: 'present' | 'absent' | 'all') => {
     setDialogTitle(title)
+    setSelectedDate(todayYmd)
+    setDialogQuery({ kind: 'category', list: Array.isArray(list) ? list : [], filterType })
     let filteredList = Array.isArray(list) ? list : []
 
     if (filterType === 'present') {
@@ -276,23 +361,16 @@ const EmployeeAttendanceStatus: React.FC = () => {
   }
 
   const handleStatusClickGlobal = async (status: string, label: string) => {
+    const query = { kind: 'status' as const, status }
     try {
       setDialogTitle(label)
+      setSelectedDate(todayYmd)
+      setDialogQuery(query)
       setDialogLoading(true)
       setDialogOpen(true)
       setSelectedEmployees([])
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_APP_URL}/attendence/byStatusOnly?status=${encodeURIComponent(status)}`,
-        {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token} ${company_id}`,
-            'Content-Type': 'application/json',
-          },
-        }
-      )
-      const data = await response.json()
-      setSelectedEmployees(Array.isArray(data) ? data : [])
+      const data = await fetchAttendanceForDate(todayYmd, query)
+      setSelectedEmployees(data)
     } catch (error) {
       console.error(error)
     } finally {
@@ -301,23 +379,16 @@ const EmployeeAttendanceStatus: React.FC = () => {
   }
 
   const handleNotMarkedClick = async () => {
+    const query = { kind: 'notMarked' as const }
     try {
       setDialogTitle("Not Marked Employees")
+      setSelectedDate(todayYmd)
+      setDialogQuery(query)
       setDialogLoading(true)
       setDialogOpen(true)
       setSelectedEmployees([])
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_APP_URL}/attendence/not-marked-today`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token} ${company_id}`,
-            "Content-Type": "application/json",
-          },
-        }
-      )
-      const data = await response.json()
-      setSelectedEmployees(Array.isArray(data) ? data : [])
+      const data = await fetchAttendanceForDate(todayYmd, query)
+      setSelectedEmployees(data)
     } catch (error) {
       console.error(error)
     } finally {
@@ -326,23 +397,16 @@ const EmployeeAttendanceStatus: React.FC = () => {
   }
 
   const handleStatusClick = async (status: string, location: string) => {
+    const query = { kind: 'status' as const, status, location }
     try {
       setDialogTitle(`${status} — ${location}`)
+      setSelectedDate(todayYmd)
+      setDialogQuery(query)
       setDialogLoading(true)
       setDialogOpen(true)
       setSelectedEmployees([])
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_APP_URL}/attendence/attendenceByStatus?status=${encodeURIComponent(status)}&location=${encodeURIComponent(location)}`,
-        {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token} ${company_id}`,
-            'Content-Type': 'application/json',
-          },
-        }
-      )
-      const employeesData = await response.json()
-      setSelectedEmployees(Array.isArray(employeesData) ? employeesData : [])
+      const employeesData = await fetchAttendanceForDate(todayYmd, query)
+      setSelectedEmployees(employeesData)
     } catch (error) {
       console.error(error)
     } finally {
@@ -396,55 +460,192 @@ const EmployeeAttendanceStatus: React.FC = () => {
     fetchAttendanceCounts()
   }, [])
 
-  useEffect(() => {
-    const fetchTodaysPunches = async () => {
-      try {
-        const today = dayjs().format('YYYY-MM-DD')
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_APP_URL}/punch/punches/date/${today}`,
-          {
-            method: 'GET',
-            headers: {
-              Authorization: `Bearer ${token} ${company_id}`,
-              'Content-Type': 'application/json',
-            },
+  const formatBreakDuration = (mins: number) => {
+    const m = Math.max(0, Math.round(Number(mins) || 0))
+    if (m === 0) return '0m'
+    if (m < 60) return `${m}m`
+    const h = Math.floor(m / 60)
+    const rem = m % 60
+    return rem > 0 ? `${h}h ${rem}m` : `${h}h`
+  }
+
+  const fetchPunchesAndBreaksForDate = async (targetDate: string) => {
+    if (!token || !company_id) return
+    const isToday = targetDate === todayYmd
+    const headers = {
+      Authorization: `Bearer ${token} ${company_id}`,
+      'Content-Type': 'application/json',
+    }
+
+    try {
+      const [punchRes, breakCountRes, activeBreakRes] = await Promise.all([
+        fetch(`${process.env.NEXT_PUBLIC_APP_URL}/punch/punches/date/${targetDate}`, { method: 'GET', headers }),
+        fetch(`${process.env.NEXT_PUBLIC_APP_URL}/breaksheet/break-count?date=${targetDate}`, { method: 'GET', headers }).catch(() => null),
+        isToday
+          ? fetch(
+              `${process.env.NEXT_PUBLIC_APP_URL}/breaksheet/active-breaks?companyId=${encodeURIComponent(company_id)}&date=${targetDate}`,
+              { method: 'GET', headers }
+            ).catch(() => null)
+          : Promise.resolve(null),
+      ])
+
+      const punchData = await punchRes.json()
+      const punchList = Array.isArray(punchData) ? punchData : (punchData?.data || [])
+      const nextPunchMap: Record<
+        string,
+        { punchIn: string | null; punchOut: string | null; isPunchedIn: boolean }
+      > = {}
+
+      const toSortable = (raw: string | null | undefined) => {
+        if (!raw || raw === '00:00:00') return null
+        const p = raw.includes('T') || raw.includes('-') ? dayjs(raw) : dayjs(`${targetDate}T${raw}`)
+        return p.isValid() ? p : null
+      }
+
+      punchList.forEach((p: any) => {
+        const empId = typeof p?.employee === 'string' ? p.employee : p?.employee?._id
+        if (!empId) return
+
+        const cur = nextPunchMap[empId] || { punchIn: null, punchOut: null, isPunchedIn: false }
+
+        const inParsed = toSortable(p?.punchIn)
+        if (inParsed) {
+          const prevIn = toSortable(cur.punchIn)
+          if (!prevIn || inParsed.isBefore(prevIn)) {
+            cur.punchIn = p.punchIn
           }
-        )
-        const data = await response.json()
-        const list = Array.isArray(data) ? data : (data?.data || [])
-        const map: Record<string, string> = {}
+        }
 
-        list.forEach((p: any) => {
-          const empId =
-            typeof p?.employee === 'string'
-              ? p.employee
-              : p?.employee?._id
-
-          if (!empId || !p?.punchIn) return
-          if (!map[empId]) {
-            map[empId] = p.punchIn
-            return
+        const outStr = typeof p?.punchOut === 'string' ? p.punchOut.trim() : p?.punchOut
+        const outParsed = toSortable(outStr)
+        if (outParsed) {
+          const prevOut = toSortable(cur.punchOut)
+          if (!prevOut || outParsed.isAfter(prevOut)) {
+            cur.punchOut = outStr
           }
+        } else if (p?.punchIn && (!outStr || outStr === '' || outStr === '00:00:00')) {
+          cur.isPunchedIn = true
+        }
 
-          const existing = dayjs(map[empId])
-          const current = dayjs(p.punchIn)
-          if (current.isBefore(existing)) {
-            map[empId] = p.punchIn
+        nextPunchMap[empId] = cur
+      })
+
+      setPunchMap(nextPunchMap)
+
+      const nextBreakMap: Record<
+        string,
+        { totalBreaks: number; totalBreakMinutes: number; isOnBreak: boolean; activeBreakType?: string }
+      > = {}
+
+      if (breakCountRes && breakCountRes.ok) {
+        const breakCountData = await breakCountRes.json()
+        const rows = Array.isArray(breakCountData) ? breakCountData : (breakCountData?.data || [])
+        rows.forEach((b: any) => {
+          const empId = b?._id ? String(b._id) : ''
+          if (!empId) return
+          let mins = Number(b?.totalBreakMinutes || 0)
+          if (!mins && typeof b?.totalBreakTime === 'string') {
+            const hMatch = b.totalBreakTime.match(/(\d+)\s*h/i)
+            const mMatch = b.totalBreakTime.match(/(\d+)\s*m/i)
+            mins = (hMatch ? Number(hMatch[1]) * 60 : 0) + (mMatch ? Number(mMatch[1]) : 0)
+          }
+          nextBreakMap[empId] = {
+            totalBreaks: Number(b?.totalBreaks || 0),
+            totalBreakMinutes: mins,
+            isOnBreak: false,
           }
         })
-
-        setPunchMap(map)
-      } catch (error) {
-        console.error('Failed to fetch punches:', error)
       }
+
+      if (activeBreakRes && activeBreakRes.ok) {
+        const activeData = await activeBreakRes.json()
+        const activeRows = Array.isArray(activeData) ? activeData : (activeData?.data || [])
+        activeRows.forEach((ab: any) => {
+          const empId = typeof ab?.employee === 'string' ? ab.employee : ab?.employee?._id
+          if (!empId) return
+          const existing = nextBreakMap[empId] || { totalBreaks: 0, totalBreakMinutes: 0, isOnBreak: false }
+          nextBreakMap[empId] = {
+            ...existing,
+            isOnBreak: true,
+            activeBreakType: ab?.type || 'Break',
+          }
+        })
+      }
+
+      setBreakMap(nextBreakMap)
+    } catch (error) {
+      console.error('Failed to fetch punches/breaks:', error)
     }
-    fetchTodaysPunches()
+  }
+
+  useEffect(() => {
+    fetchPunchesAndBreaksForDate(todayYmd)
   }, [])
+
+  useEffect(() => {
+    if (dialogOpen) {
+      fetchPunchesAndBreaksForDate(selectedDate)
+    }
+  }, [dialogOpen, selectedDate])
+
+  const handleDateChangeInDialog = async (newDate: string) => {
+    if (!newDate) return
+    setSelectedDate(newDate)
+    if (!dialogQuery) return
+    setDialogLoading(true)
+    try {
+      if (dialogQuery.kind === 'status' || dialogQuery.kind === 'notMarked') {
+        const rows = await fetchAttendanceForDate(newDate, dialogQuery)
+        setSelectedEmployees(rows)
+      } else if (dialogQuery.kind === 'category') {
+        // Re-filter category list using that date's attendance status
+        if (newDate === todayYmd) {
+          let filteredList = dialogQuery.list
+          if (dialogQuery.filterType === 'present') {
+            filteredList = filteredList.filter((e) => e.isPresent === true)
+          } else if (dialogQuery.filterType === 'absent') {
+            filteredList = filteredList.filter((e) => e.isPresent === false)
+          }
+          setSelectedEmployees(filteredList)
+        } else {
+          const dObj = dayjs(newDate)
+          const headers = {
+            Authorization: `Bearer ${token} ${company_id}`,
+            'Content-Type': 'application/json',
+          }
+          const res = await fetch(
+            `${process.env.NEXT_PUBLIC_APP_URL}/attendence/get?month=${dObj.month() + 1}&year=${dObj.year()}&page=1&limit=10000&keyword=&location=`,
+            { method: 'GET', headers }
+          )
+          const json = await res.json()
+          const allRows = Array.isArray(json?.attendances) ? json.attendances : Array.isArray(json) ? json : []
+          const statusById = new Map<string, string>()
+          allRows.forEach((r: any) => {
+            if (!r?.date || dayjs(r.date).format('YYYY-MM-DD') !== newDate) return
+            const id = String(typeof r?.employee === 'string' ? r.employee : r?.employee?._id || '')
+            if (id) statusById.set(id, String(r?.status || '').toLowerCase())
+          })
+          const filtered = dialogQuery.list.filter((emp: any) => {
+            const st = statusById.get(String(emp?._id || '')) || ''
+            const isPres = st === 'present' || st.includes('wfh') || st.includes('field') || st.includes('half')
+            if (dialogQuery.filterType === 'present') return isPres
+            if (dialogQuery.filterType === 'absent') return !isPres
+            return true
+          })
+          setSelectedEmployees(filtered)
+        }
+      }
+    } catch (error) {
+      console.error('Failed to load datewise attendance:', error)
+    } finally {
+      setDialogLoading(false)
+    }
+  }
 
   const downloadEmployeeList = async () => {
     try {
-      const today = dayjs().format('YYYY-MM-DD');
-      const params = new URLSearchParams({ date: today });
+      const targetDate = selectedDate || todayYmd;
+      const params = new URLSearchParams({ date: targetDate });
 
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_APP_URL}/punch/export-shift-summary?${params.toString()}`,
@@ -462,7 +663,7 @@ const EmployeeAttendanceStatus: React.FC = () => {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${dialogTitle}_${today}.xlsx`;
+      a.download = `${dialogTitle}_${targetDate}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -530,11 +731,20 @@ const EmployeeAttendanceStatus: React.FC = () => {
       const employee = item?.employee || item
       if (!employee || typeof employee !== 'object' || Array.isArray(employee)) return
 
-      const punchInRaw = item?.punchIn || punchMap[employee?._id]
+      const empPunch = punchMap[employee?._id]
+      const punchInRaw = item?.punchIn || empPunch?.punchIn
+      const punchOutRaw = item?.punchOut && item.punchOut !== '00:00:00' ? item.punchOut : empPunch?.punchOut
       const parsed = parsePunchTime(punchInRaw)
+      const parsedOut = parsePunchTime(punchOutRaw)
       const group = getPunchGroup(parsed)
 
-      groups[group].push({ item, employee, parsed })
+      groups[group].push({
+        item,
+        employee,
+        parsed,
+        parsedOut,
+        isPunchedIn: Boolean(empPunch?.isPunchedIn),
+      })
     })
 
       ; (['onTime', 'grace', 'late', 'halfday', 'none'] as PunchGroupKey[]).forEach((key) => {
@@ -548,18 +758,32 @@ const EmployeeAttendanceStatus: React.FC = () => {
     return groups
   }
 
-  const renderEmployeeRow = (entry: { item: any; employee: any; parsed: dayjs.Dayjs | null }, index: number) => {
-    const { employee, parsed } = entry
+  const renderEmployeeRow = (
+    entry: {
+      item: any
+      employee: any
+      parsed: dayjs.Dayjs | null
+      parsedOut: dayjs.Dayjs | null
+      isPunchedIn: boolean
+    },
+    index: number
+  ) => {
+    const { employee, parsed, parsedOut, isPunchedIn } = entry
     const name = `${employee?.first_name || ''} ${employee?.last_name || ''}`
     const initials = getInitials(employee?.first_name || '', employee?.last_name || '')
     const bgColor = getAvatarColor(employee?.first_name || '')
     const punchInTime = parsed ? parsed.format('hh:mm A') : null
+    const punchOutTime = parsedOut ? parsedOut.format('hh:mm A') : null
+    const breakInfo = breakMap[employee?._id]
+    const isViewingToday = selectedDate === todayYmd
+    const showActiveIn = isViewingToday && isPunchedIn
+    const showOnBreak = isViewingToday && Boolean(breakInfo?.isOnBreak)
 
     const group = getPunchGroup(parsed)
     const badgeConfig = group === 'none' ? NONE_GROUP : PUNCH_GROUPS[group]
 
     return (
-      <EmployeeRow key={employee?._id || index}>
+      <EmployeeRow key={employee?._id || index} sx={{ flexWrap: { xs: 'wrap', sm: 'nowrap' } }}>
         <Avatar bgcolor={bgColor}>
           {employee?.image ? (
             <img src={employee.image} alt={name} />
@@ -568,7 +792,7 @@ const EmployeeAttendanceStatus: React.FC = () => {
           )}
         </Avatar>
 
-        <Box flex={1}>
+        <Box flex={1} minWidth={0}>
           <Box display="flex" alignItems="center" gap={1} flexWrap="wrap">
             <Typography
               fontSize="14px"
@@ -624,23 +848,114 @@ const EmployeeAttendanceStatus: React.FC = () => {
           </Typography>
         </Box>
 
-        {punchInTime && (
+        {(punchInTime || punchOutTime || breakInfo) && (
           <Box
-            sx={{
-              background: badgeConfig.bg,
-              border: `1px solid ${badgeConfig.border}`,
-              borderRadius: '8px',
-              px: 1.2,
-              py: 0.4,
-              flexShrink: 0,
-            }}
+            display="flex"
+            alignItems="center"
+            justifyContent="flex-end"
+            gap={0.6}
+            flexWrap="wrap"
+            sx={{ flexShrink: 0, ml: { xs: '54px', sm: 0 } }}
           >
-            <Typography
-              variant="caption"
-              sx={{ color: badgeConfig.color, fontWeight: 600, fontSize: '11px' }}
-            >
-              🕐 {punchInTime}
-            </Typography>
+            {punchInTime && (
+              <Box
+                title="Punch In"
+                sx={{
+                  background: badgeConfig.bg,
+                  border: `1px solid ${badgeConfig.border}`,
+                  borderRadius: '8px',
+                  px: 1,
+                  py: 0.4,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Typography
+                  variant="caption"
+                  sx={{ color: badgeConfig.color, fontWeight: 600, fontSize: '11px' }}
+                >
+                  In: {punchInTime}
+                </Typography>
+              </Box>
+            )}
+
+            {punchInTime && (
+              <Box
+                title={
+                  showActiveIn
+                    ? punchOutTime
+                      ? `Currently Punched In (Last Out: ${punchOutTime})`
+                      : 'Currently Punched In'
+                    : punchOutTime
+                      ? 'Punch Out'
+                      : 'No Punch Out'
+                }
+                sx={{
+                  background: showActiveIn ? '#f0fdf4' : punchOutTime ? '#fef2f2' : '#f1f5f9',
+                  border: `1px solid ${showActiveIn ? '#bbf7d0' : punchOutTime ? '#fecaca' : '#cbd5e1'}`,
+                  borderRadius: '8px',
+                  px: 1,
+                  py: 0.4,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: showActiveIn ? '#15803d' : punchOutTime ? '#dc2626' : '#475569',
+                    fontWeight: 600,
+                    fontSize: '11px',
+                  }}
+                >
+                  Out: {showActiveIn ? 'Active' : punchOutTime || '--'}
+                </Typography>
+              </Box>
+            )}
+
+            {punchInTime && (
+              <Box
+                title={
+                  showOnBreak
+                    ? `Currently on ${breakInfo?.activeBreakType || 'Break'}`
+                    : `Total Breaks: ${breakInfo?.totalBreaks || 0}`
+                }
+                sx={{
+                  background: showOnBreak
+                    ? '#fef3c7'
+                    : breakInfo?.totalBreaks
+                      ? '#fff7ed'
+                      : '#f8fafc',
+                  border: `1px solid ${
+                    showOnBreak
+                      ? '#f59e0b'
+                      : breakInfo?.totalBreaks
+                        ? '#fed7aa'
+                        : '#e2e8f0'
+                  }`,
+                  borderRadius: '8px',
+                  px: 1,
+                  py: 0.4,
+                  whiteSpace: 'nowrap',
+                  animation: showOnBreak ? `${pulse} 1.5s infinite` : 'none',
+                }}
+              >
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: showOnBreak
+                      ? '#b45309'
+                      : breakInfo?.totalBreaks
+                        ? '#c2410c'
+                        : '#64748b',
+                    fontWeight: 600,
+                    fontSize: '11px',
+                  }}
+                >
+                  {showOnBreak
+                    ? `☕ On Break${breakInfo && breakInfo.totalBreakMinutes > 0 ? ` (${formatBreakDuration(breakInfo.totalBreakMinutes)})` : ''}`
+                    : `☕ ${formatBreakDuration(breakInfo?.totalBreakMinutes || 0)}${breakInfo?.totalBreaks ? ` (${breakInfo.totalBreaks})` : ''}`}
+                </Typography>
+              </Box>
+            )}
           </Box>
         )}
       </EmployeeRow>
@@ -892,10 +1207,11 @@ const EmployeeAttendanceStatus: React.FC = () => {
       <Dialog
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        maxWidth='sm'
+        maxWidth={false}
         fullWidth
         PaperProps={{
           sx: {
+            maxWidth: '680px',
             borderRadius: '20px',
             border: '1px solid #e8eaf0',
             boxShadow: '0 16px 48px rgba(0,0,0,0.12)',
@@ -925,7 +1241,44 @@ const EmployeeAttendanceStatus: React.FC = () => {
           </IconButton>
         </DialogTitle>
 
-        <DialogContent sx={{ px: 3, pb: 3 }}>
+        <DialogContent sx={{ px: 3, pb: 3, pt: '16px !important' }}>
+          <Box
+            display="flex"
+            alignItems="center"
+            justifyContent="space-between"
+            flexWrap="wrap"
+            gap={1.5}
+            mt={0.5}
+            mb={1.5}
+          >
+            <TextField
+              type="date"
+              size="small"
+              label="Select Date"
+              value={selectedDate}
+              onChange={(e) => handleDateChangeInDialog(e.target.value)}
+              InputLabelProps={{ shrink: true }}
+              inputProps={{ max: todayYmd }}
+              sx={{
+                minWidth: 170,
+                '& .MuiOutlinedInput-root': { borderRadius: '10px' },
+              }}
+            />
+            {selectedEmployees.length > 0 && dialogTitle.toLowerCase().includes('present') && (
+              <Button
+                size="small"
+                variant="contained"
+                startIcon={<DownloadIcon />}
+                onClick={downloadEmployeeList}
+                sx={{
+                  borderRadius: "10px",
+                  textTransform: "none",
+                }}
+              >
+                Download ({dayjs(selectedDate).format('DD MMM')})
+              </Button>
+            )}
+          </Box>
 
           {dialogLoading && (
             <Box display='flex' justifyContent='center' alignItems='center' py={4} gap={2}>
@@ -938,26 +1291,10 @@ const EmployeeAttendanceStatus: React.FC = () => {
             <Box textAlign='center' py={4}>
               <PeopleAltIcon sx={{ fontSize: 40, color: '#e2e8f0', mb: 1 }} />
               <Typography color='text.secondary' variant='body2'>
-                No employees found.
+                No employees found for {dayjs(selectedDate).format('DD MMM YYYY')}.
               </Typography>
             </Box>
           )}
-          <Box display="flex" justifyContent="flex-end" px={3} pb={1}>
-            {selectedEmployees.length > 0 && dialogTitle.toLowerCase().includes('present') && (
-              <Button
-                size="small"
-                variant="contained"
-                startIcon={<DownloadIcon />}
-                onClick={downloadEmployeeList}
-                sx={{
-                  borderRadius: "10px",
-                  textTransform: "none",
-                }}
-              >
-                Download
-              </Button>
-            )}
-          </Box>
           {!dialogLoading && selectedEmployees.length > 0 && (
             <>
               {(['onTime', 'grace', 'late', 'halfday', 'none'] as PunchGroupKey[]).map((key) => {
