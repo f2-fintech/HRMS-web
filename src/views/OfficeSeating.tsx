@@ -47,10 +47,10 @@ const OfficeSeating = () => {
             bottom: row.bottom.map(id => ({ id, status: 'available' }))
         })),
         rightArea: [
-            { id: 'right-1', top: ['D06', 'D07', 'D08', 'D09'], bottom: ['D12', 'D11', 'D10', 'D13'] },
-            { id: 'right-2', top: ['D14', 'D15', 'D16', 'D17'], bottom: ['D20', 'D19', 'D18', 'D21'] },
-            { id: 'right-3', top: ['D22', 'D23', 'D24', 'D25'], bottom: ['D28', 'D27', 'D26', 'D29'] },
-            { id: 'right-4', top: ['D30', 'D31', 'D32', 'D33'], bottom: ['D36', 'D35', 'D34', 'D37'] }
+            { id: 'right-1', top: ['D06', 'D07', 'D08', 'D09'], bottom: ['D10', 'D11', 'D12', 'D13'] },
+            { id: 'right-2', top: ['D14', 'D15', 'D16', 'D17'], bottom: ['D18', 'D19', 'D20', 'D21'] },
+            { id: 'right-3', top: ['D22', 'D23', 'D24', 'D25'], bottom: ['D26', 'D27', 'D28', 'D29'] },
+            { id: 'right-4', top: ['D30', 'D31', 'D32', 'D33'], bottom: ['D34', 'D35', 'D36', 'D37'] }
         ].map(row => ({
             id: row.id,
             top: row.top.map(id => ({ id, status: 'available' })),
